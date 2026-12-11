@@ -1,6 +1,7 @@
 import { BOX_TEMPLATE_TAG_VALUE } from "../../projectSchemas/project";
 import { TEMPLATE_TAG_KEY } from "../../projectSchemas/tags";
 import { BMA_TEMPLATE_PROFILE } from "./bma";
+import { CODEX_TEMPLATE_PROFILE } from "./codex";
 import type { RuntimeTemplateProfile } from "./templateProfile";
 import type { ScaffoldRuntimeInput } from "./types";
 
@@ -20,6 +21,9 @@ export function resolveRuntimeTemplateProfile(
 ): RuntimeTemplateProfile | undefined {
   if (input.framework === "bma") {
     return BMA_TEMPLATE_PROFILE;
+  }
+  if (input.framework === "codex") {
+    return CODEX_TEMPLATE_PROFILE;
   }
   if (input.boxTemplate) {
     const profile = input.templateProfile;

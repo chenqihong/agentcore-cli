@@ -46,6 +46,13 @@ import {
 import { chinaModelProviderRestriction } from "../../../core/project/manager";
 import { isChinaRegion } from "../../../core/partition";
 import { harnessApiKeyCredentialName } from "../../../core/project/templates/harness";
+import {
+  CODEX_DEFAULT_EXECUTION_ROLE_NAME,
+  CODEX_DEFAULT_IMAGE_TAG,
+  CODEX_DEFAULT_REPOSITORY,
+  CODEX_TEMPLATE_NAME,
+} from "../codex";
+import { ContainerUriSchema } from "../../../projectSchemas/constants";
 import { toLiteLlmGatewayModel } from "../../harness/liteLlmGateway";
 
 type CreateProjectHandlerConfig = {
@@ -134,6 +141,16 @@ export const createCreateProjectHandler = (config: CreateProjectHandlerConfig) =
         z.boolean().default(false),
       ),
       flag("skip-git", "skip initializing a git repository", z.boolean().default(false)),
+      flag(
+        "container-uri",
+        `${CODEX_TEMPLATE_NAME} only: the pre-built image (default: ${CODEX_DEFAULT_REPOSITORY}:${CODEX_DEFAULT_IMAGE_TAG} in the caller's account and Region)`,
+        ContainerUriSchema.optional(),
+      ),
+      flag(
+        "execution-role-arn",
+        `${CODEX_TEMPLATE_NAME} only: the pre-created execution role (default: ${CODEX_DEFAULT_EXECUTION_ROLE_NAME} in the caller's account)`,
+        z.string().startsWith("arn:").optional(),
+      ),
     ],
     handle: async (ctx, flags) => {
       const name = flags["name"];
@@ -154,14 +171,33 @@ export const createCreateProjectHandler = (config: CreateProjectHandlerConfig) =
         region,
       };
 
+      const containerUri = flags["container-uri"];
+      const executionRoleArn = flags["execution-role-arn"];
+      if (
+        (containerUri !== undefined || executionRoleArn !== undefined) &&
+        template !== CODEX_TEMPLATE_NAME
+      ) {
+        throw new InputValidationError(
+          `--container-uri and --execution-role-arn apply only to --template ${CODEX_TEMPLATE_NAME}.`,
+        );
+      }
+
       const createInput: CreateProjectInput =
         template === EMPTY_TEMPLATE_NAME
           ? base
           : {
               ...base,
-              scaffoldRuntimeInput: resolveRuntimeTemplateShortcut(template, {
-                runtimeName: DEFAULT_CREATE_RUNTIME_NAME,
-              }),
+              scaffoldRuntimeInput: {
+                ...resolveRuntimeTemplateShortcut(template, {
+                  runtimeName: DEFAULT_CREATE_RUNTIME_NAME,
+                }),
+                ...(template === CODEX_TEMPLATE_NAME && {
+                  codex: {
+                    ...(containerUri !== undefined && { containerUri }),
+                    ...(executionRoleArn !== undefined && { executionRoleArn }),
+                  },
+                }),
+              },
             };
 
       if (flags["containment"] === "private-vpc" && !isBoxTemplate(template)) {
@@ -211,7 +247,11 @@ export const createCreateProjectHandler = (config: CreateProjectHandlerConfig) =
           } else {
             config.io.stderr.write(`created project '${name}' in ./${name}\n`);
             config.io.stderr.write(
-              `next steps:\n  cd ${name}\n  ${createNextStep(createInput.scaffoldRuntimeInput !== undefined)}\n`,
+              `next steps:\n  cd ${name}\n  ${
+                template === CODEX_TEMPLATE_NAME
+                  ? "agentcore deploy"
+                  : createNextStep(createInput.scaffoldRuntimeInput !== undefined)
+              }\n`,
             );
           }
           if (flags["containment"] === "private-vpc")

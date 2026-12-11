@@ -1427,3 +1427,81 @@ describe("create in China regions", () => {
     ]);
   });
 });
+
+describe("project create --template agent-codex-container", () => {
+  test("writes the passed image and role, and points the next step at deploy", async () => {
+    const { path: directory, cleanup } = await inTempDirectory();
+    cleanups.push(cleanup);
+    const { io } = await run([
+      "create",
+      "--name",
+      "CodexAgent",
+      "--template",
+      "agent-codex-container",
+      "--container-uri",
+      "123456789012.dkr.ecr.us-west-2.amazonaws.com/codex-test:v1",
+      "--execution-role-arn",
+      "arn:aws:iam::123456789012:role/codex-test",
+      "--region",
+      "us-west-2",
+      "--skip-install",
+      "--skip-git",
+    ]);
+
+    const spec = await Bun.file(
+      join(directory, "CodexAgent", "agentcore", "agentcore.json"),
+    ).json();
+    expect(spec.runtimes[0]).toMatchObject({
+      name: "agent",
+      build: "Container",
+      containerUri: "123456789012.dkr.ecr.us-west-2.amazonaws.com/codex-test:v1",
+      executionRoleArn: "arn:aws:iam::123456789012:role/codex-test",
+    });
+    expect(spec.runtimes[0].dockerfile).toBeUndefined();
+    expect(io.stderr()).toContain("next steps:\n  cd CodexAgent\n  agentcore deploy");
+  });
+
+  test("rejects --container-uri and --execution-role-arn with another template", async () => {
+    const { path: directory, cleanup } = await inTempDirectory();
+    cleanups.push(cleanup);
+    for (const flag of [
+      ["--container-uri", "123456789012.dkr.ecr.us-west-2.amazonaws.com/codex-test:v1"],
+      ["--execution-role-arn", "arn:aws:iam::123456789012:role/codex-test"],
+    ]) {
+      await expect(
+        run([
+          "create",
+          "--name",
+          "NotCodex",
+          "--template",
+          "agent-python-strands",
+          ...flag,
+          "--skip-install",
+          "--skip-git",
+        ]),
+      ).rejects.toThrow(
+        "--container-uri and --execution-role-arn apply only to --template agent-codex-container.",
+      );
+    }
+    expect(existsSync(join(directory, "NotCodex"))).toBe(false);
+  });
+
+  test("rejects a Region without Amazon Bedrock Mantle", async () => {
+    const { path: directory, cleanup } = await inTempDirectory();
+    cleanups.push(cleanup);
+    await expect(
+      run([
+        "create",
+        "--name",
+        "CodexAgent",
+        "--template",
+        "agent-codex-container",
+        "--region",
+        "ap-southeast-2",
+        "--skip-install",
+        "--skip-git",
+      ]),
+    ).rejects.toThrow("the agent-codex-container template calls Amazon Bedrock Mantle");
+    expect(existsSync(join(directory, "CodexAgent"))).toBe(false);
+  });
+});

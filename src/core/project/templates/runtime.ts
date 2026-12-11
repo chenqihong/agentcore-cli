@@ -421,6 +421,42 @@ const getTemplateResolvers = (assetSource: AssetSource, templateRenderer: Templa
       spec: { runtimes: [{ ...buildRuntimeSpec(input), protocol: "HTTP" as const }] },
     };
   },
+  [buildResolverKey("codex", "Python", "HTTP")]: async (input: RuntimeResourceConfig) => {
+    const codex = input.scaffoldRuntimeInput.codex;
+    if (!codex?.containerUri || !codex.executionRoleArn || !codex.region) {
+      throw new InputValidationError(
+        "the agent-codex-container template needs its pre-built image (containerUri), its " +
+          "execution role (executionRoleArn), and its Region; agentcore create fills them in",
+      );
+    }
+    // The image and its server source are copied for reference and rebuilds; deploy uses the
+    // pre-built image, so nothing in app/ is built.
+    const tree = await FsTreeNode.fromAssetSource(
+      { assetSource },
+      { assetDir: "templates/codex" },
+      { rootDirName: input.name },
+    );
+    // A pre-built image is the whole container artifact: no Dockerfile may be set with it.
+    const { dockerfile: _dockerfile, ...runtime } = buildRuntimeSpec(input);
+    const envVars = [
+      ...(runtime.envVars ?? []).filter(({ name }) => name !== "CODEX_AWS_REGION"),
+      { name: "CODEX_AWS_REGION", value: codex.region },
+    ];
+    return {
+      tree,
+      spec: {
+        runtimes: [
+          {
+            ...runtime,
+            protocol: "HTTP" as const,
+            containerUri: codex.containerUri,
+            executionRoleArn: codex.executionRoleArn,
+            envVars,
+          },
+        ],
+      },
+    };
+  },
   [buildResolverKey("none", "Python", "MCP")]: async (input: RuntimeResourceConfig) => {
     if (input.scaffoldRuntimeInput.modelProvider !== undefined)
       throw new InputValidationError("an MCP runtime does not use a model provider");

@@ -10,7 +10,8 @@ import {
 } from "../../../handlers/project/shortcuts";
 import { prepareRuntimes } from "../runtimeBuild";
 import { importScaffoldRuntimeInput } from "../../../handlers/project/importBedrockAgent";
-import type { ModelProvider } from "../../../handlers/project/types";
+import type { ModelProvider, ScaffoldRuntimeInput } from "../../../handlers/project/types";
+import { CODEX_TEMPLATE_NAME } from "../../../handlers/project/codex";
 import { credentialEnvVarName } from "../../../projectSchemas/credential";
 import { readEnvFile } from "../../../io/envFile";
 import { parse } from "smol-toml";
@@ -19,6 +20,12 @@ import { renderBoxProfile } from "./boxProfile";
 // Runtime templates are scaffolded by `agentcore create --template` (and its
 // wizard, which adds model overrides) and by `add runtime --agent-id` (a Bedrock Agent import). These
 // tests drive the shared addResource path directly with each template.
+
+const CODEX_TEST_SETTINGS = {
+  containerUri: "123456789012.dkr.ecr.us-west-2.amazonaws.com/codex-test:v1",
+  executionRoleArn: "arn:aws:iam::123456789012:role/codex-test",
+  region: "us-west-2",
+};
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(() => Promise.all(cleanups.splice(0).map((cleanup) => cleanup())));
@@ -29,6 +36,7 @@ async function addTemplate(
   options: {
     model?: { modelProvider?: ModelProvider; modelId?: string; apiKey?: string; apiBase?: string };
     infra?: Partial<RuntimeInput>;
+    codex?: ScaffoldRuntimeInput["codex"];
   } = {},
 ) {
   const { projectRoot, cleanup } = await initProject();
@@ -41,10 +49,14 @@ async function addTemplate(
       name,
       envVars: [],
       ...options.infra,
-      scaffoldRuntimeInput: resolveRuntimeTemplateShortcut(template, {
-        runtimeName: name,
-        ...options.model,
-      }),
+      scaffoldRuntimeInput: {
+        ...resolveRuntimeTemplateShortcut(template, {
+          runtimeName: name,
+          ...options.model,
+        }),
+        // agentcore create fills these from the caller's account; addResource takes them as given.
+        ...(template === CODEX_TEMPLATE_NAME && { codex: options.codex ?? CODEX_TEST_SETTINGS }),
+      },
     } as RuntimeInput),
   );
   for (let step = await generator.next(); !step.done; step = await generator.next());
@@ -444,6 +456,58 @@ describe("runtime templates", () => {
       );
     },
   );
+
+  test("agent-codex-container deploys its pre-built image with its own execution role", async () => {
+    const { runtime, appDir, core } = await addTemplate("my_codex", CODEX_TEMPLATE_NAME);
+
+    expect(runtime).toMatchObject({
+      build: "Container",
+      entrypoint: "server.py",
+      protocol: "HTTP",
+      containerUri: CODEX_TEST_SETTINGS.containerUri,
+      executionRoleArn: CODEX_TEST_SETTINGS.executionRoleArn,
+      envVars: [{ name: "CODEX_AWS_REGION", value: "us-west-2" }],
+      tags: { "agentcore:template": "Codex" },
+    });
+    // A pre-built image is the whole artifact: no Dockerfile build, no model or memory wiring,
+    // and no extra policies on the pre-created role.
+    expect(runtime.dockerfile).toBeUndefined();
+    expect(runtime.modelProvider).toBeUndefined();
+    expect(runtime.additionalPolicies).toBeUndefined();
+    expect(core.projectCommands).toEqual([]);
+    // The image source is copied for rebuilds.
+    expect((await readdir(appDir)).sort()).toEqual(["Dockerfile", "README.md", "server.py"]);
+    const server = await readFile(join(appDir, "server.py"), "utf8");
+    expect(server).toContain('"--sandbox",\n        "danger-full-access",');
+    expect(server).toContain(`'approval_policy = "never"\\n'`);
+    // Every tool runs in the container: no server-side web search on Bedrock Mantle.
+    expect(server).toContain(`'web_search = "disabled"\\n'`);
+  });
+
+  test("agent-codex-container keeps a CODEX_AWS_REGION of its own Region only", async () => {
+    const { runtime } = await addTemplate("my_codex", CODEX_TEMPLATE_NAME, {
+      infra: {
+        envVars: [
+          { name: "CODEX_AWS_REGION", value: "eu-west-1" },
+          { name: "A", value: "1" },
+        ],
+      },
+    });
+    expect(runtime.envVars).toEqual([
+      { name: "A", value: "1" },
+      { name: "CODEX_AWS_REGION", value: "us-west-2" },
+    ]);
+  });
+
+  test.each([
+    ["containerUri", { ...CODEX_TEST_SETTINGS, containerUri: undefined }],
+    ["executionRoleArn", { ...CODEX_TEST_SETTINGS, executionRoleArn: undefined }],
+    ["region", { ...CODEX_TEST_SETTINGS, region: undefined }],
+  ])("agent-codex-container refuses to scaffold without its %s", async (_field, codex) => {
+    await expect(addTemplate("my_codex", CODEX_TEMPLATE_NAME, { codex })).rejects.toThrow(
+      "the agent-codex-container template needs its pre-built image (containerUri)",
+    );
+  });
 
   // dev/build/deploy re-derive build settings from the code and write changes
   // back; a freshly scaffolded template must already agree with its own code.

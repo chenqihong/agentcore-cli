@@ -14,6 +14,7 @@ import type {
 } from "./add/runtime/types";
 import type { OnlineEvalConfigSchema } from "../../projectSchemas/online-eval-config";
 import { AgentNameSchema, BuildTypeSchema } from "../../projectSchemas/runtime";
+import { ContainerUriSchema } from "../../projectSchemas/constants";
 import {
   isContainerBuild,
   ProtocolModeSchema,
@@ -90,7 +91,7 @@ export const ScaffoldRuntimeInputSchema = z
     runtimeName: AgentNameSchema,
     build: BuildTypeSchema,
     language: z.enum(["Python", "TypeScript"]),
-    framework: z.enum(["strands", "langchain", "vercelai", "bma", "none"]),
+    framework: z.enum(["strands", "langchain", "vercelai", "bma", "codex", "none"]),
     protocol: ProtocolModeSchema.optional(),
     modelProvider: ModelProviderSchema.optional(),
     modelId: z.string().min(1).optional(),
@@ -103,6 +104,18 @@ export const ScaffoldRuntimeInputSchema = z
     runtimeVersion: RuntimeVersionSchema.optional(),
     /** Internal metadata supplied by the selected template; never persisted in agentcore.json. */
     templateProfile: RuntimeTemplateProfileSchema.optional(),
+    /**
+     * The codex template's pre-built image, execution role, and Region. `agentcore create` fills
+     * the ones the user leaves out from the caller's account; the template needs all three.
+     */
+    codex: z
+      .object({
+        containerUri: ContainerUriSchema.optional(),
+        executionRoleArn: z.string().startsWith("arn:").optional(),
+        region: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .superRefine(({ modelProvider, apiKey }, ctx) => {
     // LiteLLM routes to any provider (Bedrock by default), so its key is optional;

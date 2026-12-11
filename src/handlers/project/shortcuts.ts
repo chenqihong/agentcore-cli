@@ -16,6 +16,7 @@ import { TEMPLATE_TAG_KEY } from "../../projectSchemas/tags";
 import { ScaffoldRuntimeInputSchema, type ModelProvider, type ScaffoldRuntimeInput } from "./types";
 import type { RuntimeTemplateProfile } from "./templateProfile";
 import { BMA_TEMPLATE_NAME, BMA_TEMPLATE_PROFILE } from "./bma";
+import { CODEX_TEMPLATE_NAME, CODEX_TEMPLATE_PROFILE } from "./codex";
 
 /** The default memory that templates ship with. */
 export function getDefaultMemorySpec(runtimeName: string): Memory {
@@ -265,6 +266,19 @@ export const RUNTIME_TEMPLATE_SHORTCUTS = {
     supportsModelProviderOverride: false,
     profile: BMA_TEMPLATE_PROFILE,
   },
+  [CODEX_TEMPLATE_NAME]: {
+    runtimeName: "agent_codex_container",
+    description:
+      "Codex agent loop in the Runtime container, pre-built image, Bedrock Mantle for inference",
+    build: "Container",
+    language: "Python",
+    framework: "codex",
+    protocol: "HTTP",
+    includesMemory: false,
+    box: false,
+    supportsModelProviderOverride: false,
+    profile: CODEX_TEMPLATE_PROFILE,
+  },
   "mcp-python-fastmcp": MCP_PYTHON_FASTMCP,
   "a2a-python-strands": A2A_PYTHON_STRANDS,
   "a2a-python-strands-box": {
@@ -300,7 +314,8 @@ const FRAMEWORK_ORDER: Record<ScaffoldRuntimeInput["framework"], number> = {
   langchain: 1,
   vercelai: 2,
   bma: 3,
-  none: 4,
+  codex: 4,
+  none: 5,
 };
 const BUILD_ORDER: Record<ScaffoldRuntimeInput["build"], number> = {
   CodeZip: 0,

@@ -189,6 +189,7 @@ import type { CreateCloudFormationClient } from "../types";
 import type { CoreIdentityClient } from "../../handlers/identity/types";
 import { templateManagesDependencies } from "../../handlers/project/templateProfile";
 import { resolveRuntimeTemplateProfile } from "../../handlers/project/runtimeTemplateProfile";
+import { resolveCodexSettings } from "../../handlers/project/codex";
 import { projectFormat, type ProjectFormat } from "./legacy/detect";
 import { loadLegacyProject } from "./legacy/load";
 import { assertV1Project } from "./legacy/writeGate";
@@ -625,6 +626,28 @@ export class FsProjectManager implements ProjectManager {
     return version ? { spec: declared.trim(), version } : undefined;
   }
 
+  /**
+   * The codex template deploys a pre-built image with a pre-created execution role. Fills the ones
+   * the user did not pass with the defaults in the caller's account (STS GetCallerIdentity, only
+   * when one is missing) and the create Region.
+   */
+  private async withCodexDefaults(
+    input: CreateProjectInput,
+  ): Promise<CreateProjectInput["scaffoldRuntimeInput"]> {
+    const runtime = input.scaffoldRuntimeInput;
+    if (runtime?.framework !== "codex") return runtime;
+    const given = runtime.codex;
+    const region = given?.region ?? input.region;
+    if (region === undefined) {
+      throw new InputValidationError(
+        "the agent-codex-container template needs a Region: pass --region or set AWS_REGION",
+      );
+    }
+    const needsAccount = given?.containerUri === undefined || given?.executionRoleArn === undefined;
+    const account = needsAccount ? await this.resolveAccount(region) : "";
+    return { ...runtime, codex: resolveCodexSettings(given, account, region) };
+  }
+
   public async *create(input: CreateProjectInput): AsyncGenerator<ProjectEvent, Project> {
     // Scaffold into a fresh directory, refusing to nest inside an existing project.
     const enclosing = enclosingProjectRoot(process.cwd());
@@ -639,7 +662,7 @@ export class FsProjectManager implements ProjectManager {
       validateHarnessTemplateSource(input.scaffoldHarnessInput, destination);
     }
 
-    const scaffoldRuntimeInput = input.scaffoldRuntimeInput;
+    const scaffoldRuntimeInput = await this.withCodexDefaults(input);
 
     const { tree: projectTree, envEntries } = await createProjectTree(
       { templateRenderer: this.templateRenderer, assetSource: this.assetSource },

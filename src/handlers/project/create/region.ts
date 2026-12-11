@@ -8,9 +8,14 @@ import {
 import { hasBoxProfile } from "../../../core/project/templates/boxProfile";
 import { RegionUnsupportedFeatureError } from "../../../errors";
 import type { CreateProjectInput } from "../types";
+import { CODEX_REGION_MESSAGE, isCodexRegionSupported } from "../codex";
 
 /** Applies the hard create-time restrictions shared by the CLI and interactive wizard. */
 export function validateCreateRegionSupport(input: CreateProjectInput, region: string): void {
+  // Codex calls Amazon Bedrock Mantle, which only some Regions have, China or not.
+  if (input.scaffoldRuntimeInput?.framework === "codex" && !isCodexRegionSupported(region)) {
+    throw new RegionUnsupportedFeatureError(CODEX_REGION_MESSAGE);
+  }
   if (!isChinaRegion(region)) return;
 
   if (input.scaffoldHarnessInput !== undefined) {

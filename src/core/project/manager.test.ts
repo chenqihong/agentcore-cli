@@ -39,6 +39,7 @@ import {
   getDefaultMemorySpec,
   resolveRuntimeTemplateShortcut,
 } from "../../handlers/project/shortcuts";
+import { CODEX_TEMPLATE_NAME } from "../../handlers/project/codex";
 import {
   type AddResourceInput,
   type CreateProjectInput,
@@ -3951,5 +3952,86 @@ describe("docs-only runtimes", () => {
     };
     await expect(deploy()).rejects.toThrow("No deployment targets are configured");
     expect(await readFile(specPath, "utf-8")).toBe(before);
+  });
+});
+
+describe("create with the agent-codex-container template", () => {
+  function codexManager(resolveAccount: (region: string) => Promise<string>) {
+    return new FsProjectManager({
+      logger: createSilentLogger(),
+      identity: new TestIdentityClient(),
+      enableTransactionSearch: async () => {},
+      runner: async () => {},
+      checkTool: async () => {},
+      resolveAccount,
+    });
+  }
+  const codexRuntime = async (directory: string) =>
+    (await Bun.file(join(directory, "example", "agentcore", "agentcore.json")).json()).runtimes[0];
+
+  test("fills the image and the role from the caller's account and the create Region", async () => {
+    const directory = await inTempDirectory();
+    const regions: string[] = [];
+    const subject = codexManager(async (region) => {
+      regions.push(region);
+      return "123456789012";
+    });
+
+    await runCreate(subject, {
+      name: "example",
+      region: "us-west-2",
+      skipInstall: true,
+      skipGit: true,
+      scaffoldRuntimeInput: resolveRuntimeTemplateShortcut(CODEX_TEMPLATE_NAME),
+    });
+
+    expect(regions).toEqual(["us-west-2"]);
+    expect(await codexRuntime(directory)).toMatchObject({
+      containerUri: "123456789012.dkr.ecr.us-west-2.amazonaws.com/agentcore-codex-runtime:v1",
+      executionRoleArn: "arn:aws:iam::123456789012:role/agentcore-codex-runtime-exec",
+      envVars: [{ name: "CODEX_AWS_REGION", value: "us-west-2" }],
+    });
+  });
+
+  test("keeps the image and the role the user passed and does not call STS", async () => {
+    const directory = await inTempDirectory();
+    const subject = codexManager(async () => {
+      throw new Error("STS must not be called");
+    });
+
+    await runCreate(subject, {
+      name: "example",
+      region: "us-east-1",
+      skipInstall: true,
+      skipGit: true,
+      scaffoldRuntimeInput: {
+        ...resolveRuntimeTemplateShortcut(CODEX_TEMPLATE_NAME),
+        codex: {
+          containerUri: "111122223333.dkr.ecr.us-east-1.amazonaws.com/mine:v2",
+          executionRoleArn: "arn:aws:iam::111122223333:role/mine",
+        },
+      },
+    });
+
+    expect(await codexRuntime(directory)).toMatchObject({
+      containerUri: "111122223333.dkr.ecr.us-east-1.amazonaws.com/mine:v2",
+      executionRoleArn: "arn:aws:iam::111122223333:role/mine",
+      envVars: [{ name: "CODEX_AWS_REGION", value: "us-east-1" }],
+    });
+  });
+
+  test("refuses to create without a Region", async () => {
+    const directory = await inTempDirectory();
+    const subject = codexManager(async () => "123456789012");
+
+    await expect(
+      runCreate(subject, {
+        name: "example",
+        skipInstall: true,
+        skipGit: true,
+        scaffoldRuntimeInput: resolveRuntimeTemplateShortcut(CODEX_TEMPLATE_NAME),
+      }),
+    ).rejects.toThrow("the agent-codex-container template needs a Region");
+    expect(existsSync(join(directory, "example"))).toBe(false);
   });
 });
