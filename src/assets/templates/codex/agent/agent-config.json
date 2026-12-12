@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "agent": "codex",
+  "model": "openai.gpt-5.6-luna",
+  "reasoningEffort": "medium",
+  "systemPromptFile": "AGENTS.md",
+  "approval": "never",
+  "sandbox": {
+    "cloud": "danger-full-access",
+    "local": "workspace-write"
+  },
+  "webSearch": "disabled",
+  "session": {
+    "idleTimeoutSeconds": 900,
+    "maxLifetimeSeconds": 28800
+  },
+  "results": {
+    "sync": true,
+    "includeGit": true,
+    "retainOnDelete": true
+  },
+  "_codexVersion": "Codex 0.176.0, pinned by the AgentCore CLI (codex/release.json); not configurable here"
+}

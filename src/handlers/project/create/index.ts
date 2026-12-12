@@ -45,6 +45,7 @@ import {
 } from "./region";
 import { chinaModelProviderRestriction } from "../../../core/project/manager";
 import { isChinaRegion } from "../../../core/partition";
+import { codexNextSteps } from "../../../thirdPartyAgents/codex/createNote";
 import { harnessApiKeyCredentialName } from "../../../core/project/templates/harness";
 import { toLiteLlmGatewayModel } from "../../harness/liteLlmGateway";
 
@@ -211,7 +212,8 @@ export const createCreateProjectHandler = (config: CreateProjectHandlerConfig) =
           } else {
             config.io.stderr.write(`created project '${name}' in ./${name}\n`);
             config.io.stderr.write(
-              `next steps:\n  cd ${name}\n  ${createNextStep(createInput.scaffoldRuntimeInput !== undefined)}\n`,
+              codexNextSteps(template, name, DEFAULT_CREATE_RUNTIME_NAME) ??
+                `next steps:\n  cd ${name}\n  ${createNextStep(createInput.scaffoldRuntimeInput !== undefined)}\n`,
             );
           }
           if (flags["containment"] === "private-vpc")

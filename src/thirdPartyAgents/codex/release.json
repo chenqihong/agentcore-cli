@@ -1,0 +1,17 @@
+{
+  "repo": "openai/codex",
+  "tag": "rust-v0.176.0",
+  "version": "0.176.0",
+  "linux": {
+    "target": "aarch64-unknown-linux-musl",
+    "asset": "codex-package-aarch64-unknown-linux-musl.tar.gz",
+    "sha256": "82936ea0fba969859d5e8f44573317f893891aa11d6ee7334116400d4f9b3807",
+    "files": [
+      { "path": "codex-package.json", "executable": false },
+      { "path": "bin/codex", "executable": true },
+      { "path": "bin/codex-code-mode-host", "executable": true },
+      { "path": "codex-path/rg", "executable": true },
+      { "path": "codex-resources/bwrap", "executable": true }
+    ]
+  }
+}

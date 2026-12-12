@@ -17,6 +17,7 @@ const WORKFLOW_ORDER = [
   "invoke",
   "status",
   "logs",
+  "view",
   "traces",
   "export",
   "migrate",

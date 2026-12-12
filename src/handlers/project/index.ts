@@ -28,6 +28,7 @@ import { createExportProjectResourceHandler } from "./export";
 import { createProjectInvokeHandler } from "./invoke";
 import { createProjectLogsHandler } from "./logs";
 import { createProjectTracesHandler } from "./traces";
+import { createCodexViewHandler } from "../../thirdPartyAgents/codex/view";
 import { executeV0Deploy, type V0DeployRunner } from "../../core/project/legacy/deploy";
 
 export type ProjectHandlerOptions = {
@@ -87,6 +88,7 @@ export function createProjectHandlers(
       middlewares: [withProjectMiddleware, withTuiWhenInteractive(core, io)],
     }),
     createProjectLogsHandler(core, io),
+    createCodexViewHandler(core, io),
     createProjectTracesHandler(core, io),
     createExportProjectResourceHandler({ projectManager, core, io }),
     createMigrateProjectHandler({ projectManager, migrator: core.projectMigrator, io }),

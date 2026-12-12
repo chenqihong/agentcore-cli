@@ -25,6 +25,7 @@ describe("template order", () => {
       "environment-python-bma",
       "agent-python-minimal",
       "agent-python-minimal-box",
+      "agent-codex",
       "agent-typescript-strands",
       "agent-typescript-vercel",
       "a2a-python-strands",
@@ -120,8 +121,10 @@ describe("the Box template tag", () => {
       if (isBoxTemplate(name)) {
         expect(tags).toEqual({ "agentcore:template": name });
       } else {
-        // Only the BMA template tags its runtime otherwise.
-        expect([undefined, "BedrockManagedAgents"]).toContain(tags?.["agentcore:template"]);
+        // Only the BMA and Codex templates tag their runtime otherwise.
+        expect([undefined, "BedrockManagedAgents", "Codex"]).toContain(
+          tags?.["agentcore:template"],
+        );
       }
     },
   );

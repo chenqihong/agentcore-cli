@@ -19,6 +19,7 @@ import { toPythonPackageName } from "../fsUtils";
 import { templateUsesModel } from "../../../handlers/project/templateProfile";
 import { resolveRuntimeTemplateProfile } from "../../../handlers/project/runtimeTemplateProfile";
 import { isContainerBuild } from "../../../projectSchemas/constants";
+import { codexRuntimeResolver } from "../../../thirdPartyAgents/codex/resolver";
 
 /** A model provider's render context, spec entries, and .env.local secrets for a scaffolded runtime. */
 type ModelProviderTemplateConfig = {
@@ -605,6 +606,7 @@ export function getRuntimeTemplateResolver(
   }
 
   const { framework, language, protocol } = input.scaffoldRuntimeInput;
+  if (framework === "codex") return { resolve: codexRuntimeResolver(config, buildRuntimeSpec) };
   const key = buildResolverKey(framework, language, protocol);
 
   const resolve = getTemplateResolvers(config.assetSource, config.templateRenderer)[key];

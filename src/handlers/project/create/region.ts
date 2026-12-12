@@ -8,9 +8,11 @@ import {
 import { hasBoxProfile } from "../../../core/project/templates/boxProfile";
 import { RegionUnsupportedFeatureError } from "../../../errors";
 import type { CreateProjectInput } from "../types";
+import { assertCodexRegion } from "../../../thirdPartyAgents/codex/region";
 
 /** Applies the hard create-time restrictions shared by the CLI and interactive wizard. */
 export function validateCreateRegionSupport(input: CreateProjectInput, region: string): void {
+  assertCodexRegion(input, region);
   if (!isChinaRegion(region)) return;
 
   if (input.scaffoldHarnessInput !== undefined) {
