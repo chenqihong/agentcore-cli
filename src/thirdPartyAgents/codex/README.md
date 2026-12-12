@@ -79,11 +79,27 @@ agentcore view config | agentcore view outputs
      through the CLI's own resolver) and names the results location, the log group, the config and
      the role, and lists the sessions that have results (up to ten, by name, with the total; a
      listing that fails is only a hint).
-5. **Deleting the project**
-   - `agentcore remove all` then `agentcore deploy`.
-   - With no Codex runtime left, `agent-resources.ts` creates nothing, the template is empty, and
-     the CLI deletes the stack: runtime, role and policy.
-   - The results bucket is kept unless `results.retainOnDelete` is `false`.
+5. **Deleting the cloud resources: `agentcore undeploy`** (`undeploy.ts`)
+   - Which projects: the view's rules. In a project, that one; outside one, every Codex project
+     below the folder (the same scan), or only the one `--name <project>` or `--arn <ARN>` picks.
+     Other projects are never touched, and no project folder is deleted.
+   - It previews every resource of every project, says in capitals that the results buckets are
+     deleted and cannot be recovered (`--keep-results` keeps them), and asks for the word
+     `delete` ("Type 'delete' to delete all N projects listed above"). `--dry-run` only
+     previews; `--yes` does not ask; off a terminal it needs `--yes`.
+   - For each project and each target it was deployed to: 0. records the stack, the bucket and
+     the log groups in `agentcore/.cli/codex-undeploy.json` (once the stack is gone they cannot be
+     looked up); 1. empties the results bucket (a bucket in the stack must be empty for the stack
+     to go); 2. deletes the stack the CLI's way, `remove all` then a deploy that tears it down,
+     which keeps the deployed state right (CloudFormation deletes the runtime before its role and
+     policy); `agentcore.json` is backed up first and put back after, so `agentcore deploy`
+     brings the agent back; 3. empties the bucket again and deletes it; 4. deletes the runtime's
+     log groups (they exist from the deploy on, invoked or not).
+   - Every step skips what is gone, so running it again finishes an earlier run; a backup left by
+     an interrupted run is put back first. A failed project does not stop the others: the
+     summary gives each one's status and reason, and the exit code is non-zero.
+   - `--keep-results` refuses a project whose bucket is in its stack (`results.retainOnDelete`
+     false): deleting the stack would delete the bucket, and fail while it holds results.
 
 `agentcore dev` needs no hook point: the CLI's CodeZip dev runner runs `uvicorn main:app`, and
 `main.py` switches to local mode on `LOCAL_DEV=1`:
@@ -107,11 +123,12 @@ upstream `v1.x` `efe9c22` (v1.7.0).
 | 6   | `src/handlers/project/create/index.ts:48, 215-216` | import, and `codexNextSteps(...) ??` in front of the default next steps: the codex template prints its own, every other template the default | Where create prints what to do next. The default starts with `agentcore dev`, which needs Codex installed locally, and its invoke needs `--runtime`                 |
 | 7   | `src/core/project/templates/project.ts:24, 111`    | import, and `await addCodexCdkFiles(...)` before `createProjectTree` returns                                                                 | Where the new project's file tree, its CDK app included, is put together before it is written                                                                       |
 | 8   | `src/core/project/backends/cdk.ts:23, 402-406`     | import, and one `stageCodexCodeZip(...)` call (5 lines as formatted) after the box staging                                                   | The binary must be in the code folder before synth zips it; box stages its binary at the same point                                                                 |
-| 9   | `src/handlers/project/index.ts:31, 91`             | import, and `createCodexViewHandler(core, io)` in the project command list                                                                   | Where the project commands are registered                                                                                                                           |
+| 9   | `src/handlers/project/index.ts:31, 93`             | import, and `createCodexViewHandler(core, io)` in the project command list                                                                   | Where the project commands are registered                                                                                                                           |
+| 10  | `src/handlers/project/index.ts:32, 86`             | import, and `createUndeployHandler(core, io)` in the project command list, after deploy                                                      | Same: `agentcore undeploy` is a project command                                                                                                                     |
 
 Existing tests changed because the lists they pin grew: `src/handlers/project/shortcuts.test.ts:28`
 (the template order) and `:124-127` (templates that tag their runtime), and
-`src/handlers/root.test.tsx:20` (the Project commands in help order, now with `view`). No other existing file changed. `src/core/project/backends/boxRelease.ts` is only
+`src/handlers/root.test.tsx:17, 21` (the Project commands in help order, now with `undeploy` and `view`). No other existing file changed. `src/core/project/backends/boxRelease.ts` is only
 imported from, for `publishInstall`, which it already exports.
 
 ## Files in this folder
@@ -128,6 +145,7 @@ imported from, for `publishInstall`, which it already exports.
 | `stage.ts`                             | Rewrites `<codeLocation>/.codex-dist/` with the cached files for every Codex runtime                       |
 | `view.ts`                              | `agentcore view config` and `agentcore view outputs`                                                       |
 | `select.ts`                            | Which runtime the view shows: in a project, or across the projects below the folder (the scan)             |
+| `undeploy.ts`                          | `agentcore undeploy`: which projects, the preview, the question, each project's undeploy, the summary      |
 | `*.test.ts`, `release-test-support.ts` | Unit tests (`bun test src/thirdPartyAgents/codex`); the fake package they use                              |
 
 Copied into projects (`src/assets/templates/codex/`):

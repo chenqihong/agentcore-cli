@@ -14,6 +14,7 @@ const WORKFLOW_ORDER = [
   "add",
   "dev",
   "deploy",
+  "undeploy",
   "invoke",
   "status",
   "logs",

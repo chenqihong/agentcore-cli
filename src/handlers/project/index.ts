@@ -29,6 +29,7 @@ import { createProjectInvokeHandler } from "./invoke";
 import { createProjectLogsHandler } from "./logs";
 import { createProjectTracesHandler } from "./traces";
 import { createCodexViewHandler } from "../../thirdPartyAgents/codex/view";
+import { createUndeployHandler } from "../../thirdPartyAgents/codex/undeploy";
 import { executeV0Deploy, type V0DeployRunner } from "../../core/project/legacy/deploy";
 
 export type ProjectHandlerOptions = {
@@ -82,6 +83,7 @@ export function createProjectHandlers(
       runV0Deploy: runLegacyDeploy,
       middlewares: [withProjectMiddleware],
     }),
+    createUndeployHandler(core, io),
     createProjectInvokeHandler(core, io),
     createStatusProjectHandler({
       projectManager,

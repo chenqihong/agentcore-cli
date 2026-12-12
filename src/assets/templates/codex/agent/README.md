@@ -47,6 +47,7 @@ view config` works the same way.
 - Progress: the events `agentcore invoke` streams back, and the Runtime's logs (`agentcore logs runtime`).
 - Did it run: the last event, `{"type": "result"}`. `run_ok` is true when Codex ran without errors: exit code 0, no timeout, and no error event (`error_events`). It does not say the task was done: Codex can try, fail, and answer that it could not; read `final_message` for that. `failed_tool_calls` and the first `errors` are there as hints: a command that fails and is then fixed is normal.
 - The bucket is kept when the project is deleted unless `results.retainOnDelete` is `false`.
+- To delete the agent's cloud resources (stack, results bucket, log groups) and keep this folder: `agentcore undeploy` (it previews and asks first; `--keep-results` keeps the bucket). Run in the folder above several agent projects, it deletes all of them: use `--name` or `--arn` for one.
 
 ## Sessions stop when idle
 
