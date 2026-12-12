@@ -15,6 +15,17 @@ export const CODEX_TEMPLATE_TAG_VALUE = "Codex";
 export const CODEX_AGENT_ASSET_DIR = "templates/codex/agent";
 export const CODEX_CDK_ASSET_DIR = "templates/codex/cdk";
 
+/**
+ * The tag that records when a Codex runtime was added to the project: UTC, to the second
+ * (`2026-12-12T06:15:30Z`), so that runtimes a main agent adds in quick succession still sort.
+ */
+export const CREATED_AT_TAG_KEY = "agentcore:created-at";
+
+/** The created-at tag value for `now`. */
+export function createdAtTag(now: Date = new Date()): string {
+  return `${now.toISOString().slice(0, 19)}Z`;
+}
+
 /** The per-project config file (the "配置单"), in the runtime's code folder. */
 export const CODEX_CONFIG_FILE = "agent-config.json";
 

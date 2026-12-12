@@ -15,7 +15,7 @@ import {
 } from "../../testing";
 import { assertCodexRegion, CODEX_SUPPORTED_REGIONS, isCodexRegionSupported } from "./region";
 import { codexNextSteps, EXAMPLE_PROMPT } from "./createNote";
-import { CODEX_TEMPLATE_NAME, isCodexRuntime } from "./template";
+import { CODEX_TEMPLATE_NAME, createdAtTag, isCodexRuntime } from "./template";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(() => Promise.all(cleanups.splice(0).map((cleanup) => cleanup())));
@@ -82,7 +82,10 @@ describe("agentcore create --template agent-codex", () => {
       protocol: "HTTP",
       platformVersion: "V2",
       instrumentation: { enableOtel: false },
-      tags: { "agentcore:template": "Codex" },
+      tags: {
+        "agentcore:template": "Codex",
+        "agentcore:created-at": expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/),
+      },
     });
     expect(isCodexRuntime(runtime)).toBe(true);
   });
@@ -204,4 +207,8 @@ describe("assertCodexRegion", () => {
 
 test("the codex next steps are only for the codex template", () => {
   expect(codexNextSteps("agent-python-minimal", "P", "agent")).toBeUndefined();
+});
+
+test("the created-at tag is UTC to the second", () => {
+  expect(createdAtTag(new Date("2026-12-12T06:15:30.789+02:00"))).toBe("2026-12-12T04:15:30Z");
 });

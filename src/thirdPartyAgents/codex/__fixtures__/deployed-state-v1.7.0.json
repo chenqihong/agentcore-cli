@@ -1,0 +1,10 @@
+{
+  "targets": {
+    "default": {
+      "resources": {
+        "credentials": {}
+      },
+      "stackArn": "arn:aws:cloudformation:us-west-2:123456789012:stack/AgentCore-Proj-default/00000000-0000-0000-0000-000000000000"
+    }
+  }
+}

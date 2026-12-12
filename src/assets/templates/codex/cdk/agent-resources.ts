@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { CfnOutput, RemovalPolicy, Stack, aws_iam as iam, aws_s3 as s3 } from 'aws-cdk-lib';
 import type { AgentCoreApplication, AgentCoreApplicationProps } from '@aws/agentcore-cdk';
+import { idFor } from './ids';
 
 const TEMPLATE_TAG_KEY = 'agentcore:template';
 /** agentcore:template tag value -> the `agent` its agent-config.json must name. */
@@ -79,10 +80,6 @@ export function readAgentConfig(path: string, agent: string): AgentDeploymentCon
   };
 }
 
-/** A construct ID part from a runtime name (letters, digits and underscores). */
-function idFor(runtimeName: string): string {
-  return runtimeName.replace(/[^A-Za-z0-9]/g, '');
-}
 
 /**
  * Before AgentCoreApplication: creates each third-party agent runtime's bucket and role, and edits

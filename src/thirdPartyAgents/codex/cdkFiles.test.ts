@@ -122,11 +122,14 @@ describe("a created codex project's CDK", () => {
     return join(directory, "Proj", "agentcore", "cdk", "lib");
   }
 
-  test("has the codex cdk-stack.ts and agent-resources.ts", async () => {
+  test("has the codex cdk-stack.ts, agent-resources.ts and ids.ts", async () => {
     const lib = await create("agent-codex");
     expect(readFileSync(join(lib, "cdk-stack.ts"), "utf8")).toBe(readFileSync(CODEX_STACK, "utf8"));
     expect(readFileSync(join(lib, "agent-resources.ts"), "utf8")).toBe(
       readFileSync(join(ASSETS, "templates", "codex", "cdk", "agent-resources.ts"), "utf8"),
+    );
+    expect(readFileSync(join(lib, "ids.ts"), "utf8")).toBe(
+      readFileSync(join(ASSETS, "templates", "codex", "cdk", "ids.ts"), "utf8"),
     );
   });
 

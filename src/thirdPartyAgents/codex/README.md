@@ -51,7 +51,29 @@ agentcore view config | agentcore view outputs
    - When the run ends, whatever the outcome, `sync.py` copies the workspace to the S3 mount,
      writing only what changed.
    - The last event is `{"type": "result"}`, with `run_ok`, `final_message` and `results`.
-4. **`view config` / `view outputs`** (`view.ts`)
+4. **`view config` / `view outputs`** (`view.ts`, which runtime: `select.ts`)
+   - One agent is one project, in its own folder; a main agent that starts a sub-agent creates
+     another project (`agentcore create`) beside its own. The view works on projects:
+     - in a project, or any folder below it: that project. With one Codex runtime (the usual case)
+       it is shown; with several, the one whose code folder you are in, or `--name` / `--arn`, or
+       a list;
+     - outside any project (the folder that holds the agents, say `my-agents/`): the Codex projects
+       below it, found by `scanProjects` (2 levels down by default, `--depth 1-5`; never inside a
+       project; dot folders, `node_modules`, `__pycache__`, `dist`, `build`, `cdk.out` and `venv`
+       skipped; symlinks not followed; at most 2000 folders). One is shown; several are listed by
+       creation time (the runtime's `agentcore:created-at` tag, UTC to the second) with their
+       agent type, ARN and path, and `--name <project>` or `--arn <ARN>` picks one. `--name`
+       and `--arn` exclude each other. Nothing is stored for this: it is read from each project
+       every time.
+     - The ARNs come from each project's deployed stack, read-only (`lookupProjectArns` in
+       `view.ts`, the same lookup as `agentcore status`: STS and CloudFormation `DescribeStacks`).
+       `agentcore/.cli/deployed-state.json` records only the stack (`stackArn`), not the runtime
+       ARN; it only tells which targets to look up, so a project never deployed costs no AWS
+       call. The lookup runs only for a list and for `--arn`; a stack that cannot be read shows as
+       `unknown: could not read the stack ...`, not as `not deployed`.
+     - Shown from outside the project (with `--name` or `--arn`, or the one project found), the
+       paths it prints get the project folder in front, and the commands that must run in the
+       project (`agentcore logs`, `agentcore view config`) a `cd <folder> &&`.
    - `view config` reads `agent-config.json`.
    - `view outputs` also reads the deployed runtime (read-only `GetAgentRuntime`, and the stack
      through the CLI's own resolver) and names the results location, the log group, the config and
@@ -105,6 +127,7 @@ imported from, for `publishInstall`, which it already exports.
 | `release.ts`                           | Downloads the package with curl, checks its SHA-256, keeps the listed files with their modes, caches them  |
 | `stage.ts`                             | Rewrites `<codeLocation>/.codex-dist/` with the cached files for every Codex runtime                       |
 | `view.ts`                              | `agentcore view config` and `agentcore view outputs`                                                       |
+| `select.ts`                            | Which runtime the view shows: in a project, or across the projects below the folder (the scan)             |
 | `*.test.ts`, `release-test-support.ts` | Unit tests (`bun test src/thirdPartyAgents/codex`); the fake package they use                              |
 
 Copied into projects (`src/assets/templates/codex/`):
@@ -118,6 +141,7 @@ Copied into projects (`src/assets/templates/codex/`):
 | `agent/pyproject.toml`, `agent/README.md` | The agent's dependencies; the user's guide to the folder                                       |
 | `cdk/cdk-stack.ts`                        | The default `src/assets/cdk/lib/cdk-stack.ts` plus three lines (checked by `cdkFiles.test.ts`) |
 | `cdk/agent-resources.ts`                  | Bucket, role, mount, lifetimes, outputs                                                        |
+| `cdk/ids.ts`                              | `idFor`: a construct ID per runtime name, never the same for two names (`ids.test.ts`)         |
 
 ## Tests
 

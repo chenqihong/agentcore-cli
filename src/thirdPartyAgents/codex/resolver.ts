@@ -4,7 +4,7 @@ import type { ProjectRuntime } from "../../projectSchemas/runtime";
 import { FsTreeNode } from "../../core/project/templates/fsTree";
 import type { AssetSource } from "../../core/project/source";
 import type { Template } from "../../core/project/templates/types";
-import { CODEX_AGENT_ASSET_DIR } from "./template";
+import { CODEX_AGENT_ASSET_DIR, CREATED_AT_TAG_KEY, createdAtTag } from "./template";
 
 /** `buildRuntimeSpec` from src/core/project/templates/runtime.ts, passed in by the hook there. */
 export type BuildRuntimeSpec = (input: RuntimeResourceConfig) => ProjectRuntime;
@@ -21,6 +21,7 @@ export type BuildRuntimeSpec = (input: RuntimeResourceConfig) => ProjectRuntime;
 export function codexRuntimeResolver(
   config: { assetSource: AssetSource },
   buildRuntimeSpec: BuildRuntimeSpec,
+  options: { now?: () => Date } = {},
 ) {
   return async (input: RuntimeResourceConfig): Promise<Template> => {
     if (input.executionRoleArn) {
@@ -39,8 +40,11 @@ export function codexRuntimeResolver(
       { assetDir: CODEX_AGENT_ASSET_DIR },
       { rootDirName: input.name },
     );
+    const spec = buildRuntimeSpec(input);
     const runtime: ProjectRuntime = {
-      ...buildRuntimeSpec(input),
+      ...spec,
+      // When it was added: set once here, never changed, so the view can list runtimes in order.
+      tags: { ...spec.tags, [CREATED_AT_TAG_KEY]: createdAtTag(options.now?.()) },
       protocol: "HTTP",
       platformVersion: "V2",
       instrumentation: { enableOtel: false },

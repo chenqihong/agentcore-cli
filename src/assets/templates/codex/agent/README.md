@@ -29,7 +29,7 @@ microVM, and the server and the deployment both refuse any other value.
 
 | | Cloud (`agentcore deploy`) | Local (`agentcore dev`) |
 | --- | --- | --- |
-| Codex binary | the Linux build the CLI pins, from `.codex-dist/` | the `codex` on your PATH: install it first (`npm install -g @openai/codex`, or see https://github.com/openai/codex) |
+| Codex binary | the Linux build the CLI pins, from `.codex-dist/` | the `codex` on your PATH: install it first with `npm install -g @openai/codex@0.176.0`. Codex's own docs say `npm install -g @openai/codex` (https://github.com/openai/codex); the version is pinned here so that local runs use the same Codex as the cloud |
 | Sandbox | `sandbox.cloud`, `danger-full-access` by default: the microVM is the isolation boundary | `sandbox.local`, `workspace-write`. The server never runs `danger-full-access` on your machine, whatever the config says. |
 | Credentials | the Runtime's execution role | your AWS credentials (`AWS_PROFILE`), which need `bedrock-mantle:CreateInference` |
 | Workspace | `/tmp/workspace/<session-id>` in the microVM | `.agentcore-dev/workspace/<session-id>` in the project |
@@ -38,6 +38,9 @@ microVM, and the server and the deployment both refuse any other value.
 ## Where things are
 
 `agentcore view outputs` prints the bucket, the log group and the role of the deployed Runtime.
+Run it in this project, or in the folder that holds several agent projects: there it lists them
+by creation time with their ARNs, and `--name <project>` or `--arn <ARN>` picks one. `agentcore
+view config` works the same way.
 
 - Final results: the session's workspace, synced to `s3://<bucket>/sessions/<session-id>/` after each
   invoke, `.git` included. Empty folders do not appear in S3.

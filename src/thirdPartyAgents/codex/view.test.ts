@@ -9,13 +9,7 @@ import {
   TestGlobalConfigAccessor,
   testIO,
 } from "../../testing";
-import {
-  configView,
-  listSessions,
-  outputsView,
-  renderOutputsView,
-  selectAgentRuntime,
-} from "./view";
+import { configView, listSessions, outputsView, renderOutputsView, shellPath } from "./view";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(() => Promise.all(cleanups.splice(0).map((cleanup) => cleanup())));
@@ -99,32 +93,6 @@ describe("agentcore view config", () => {
     await expect(run(["view", "config"], rootPath)).rejects.toThrow(
       "this project has no Codex runtime",
     );
-  });
-});
-
-describe("selectAgentRuntime", () => {
-  const codex = (name: string) => ({
-    name,
-    codeLocation: `app/${name}`,
-    tags: { "agentcore:template": "Codex" },
-  });
-  const project = (runtimes: object[]) =>
-    ({ spec: { runtimes } }) as Parameters<typeof selectAgentRuntime>[0];
-
-  test("needs --name when there are several, and names them", () => {
-    expect(() => selectAgentRuntime(project([codex("a"), codex("b")]), undefined)).toThrow(
-      "pass --name: a, b",
-    );
-    expect(selectAgentRuntime(project([codex("a"), codex("b")]), "b").name).toBe("b");
-  });
-
-  test("refuses a name that is not a Codex runtime", () => {
-    expect(() =>
-      selectAgentRuntime(
-        project([codex("a"), { name: "plain", codeLocation: "app/plain" }]),
-        "plain",
-      ),
-    ).toThrow("no Codex runtime 'plain'");
   });
 });
 
@@ -289,5 +257,44 @@ describe("the sessions in view outputs", () => {
     expect(renderOutputsView(outputsView(project, undefined, undefined, undefined))).not.toContain(
       "sessions (",
     );
+  });
+});
+
+describe("the view, shown from outside the project", () => {
+  const deployed = {
+    id: "Proj_default_agent-AbC",
+    target: { name: "default", region: "us-west-2" },
+  };
+
+  test("puts the project folder in front of paths, and a cd in front of project commands", async () => {
+    const { project } = await create("agent-codex");
+    const view = outputsView(project, undefined, deployed, undefined, undefined, {
+      projectDir: "subAgent1",
+    });
+    expect(view.progress.logsCommand).toBe("cd subAgent1 && agentcore logs runtime --name agent");
+    expect(view.config).toBe("subAgent1/app/agent/agent-config.json");
+    expect(view.configCommand).toBe("cd subAgent1 && agentcore view config");
+    expect(view.results.local).toBe(
+      "subAgent1/.agentcore-dev/results/<session-id>/ (agentcore dev)",
+    );
+    const text = renderOutputsView(view);
+    expect(text).toContain("  read them: cd subAgent1 && agentcore logs runtime --name agent");
+    expect(text).toContain(
+      "  subAgent1/app/agent/agent-config.json (cd subAgent1 && agentcore view config)",
+    );
+  });
+
+  test("in the project, everything stays relative to it", async () => {
+    const { project } = await create("agent-codex");
+    const view = outputsView(project, undefined, deployed, undefined);
+    expect(view.progress.logsCommand).toBe("agentcore logs runtime --name agent");
+    expect(view.config).toBe("app/agent/agent-config.json");
+    expect(configView(project).path).toBe("app/agent/agent-config.json");
+  });
+
+  test("quotes a folder a shell would split", () => {
+    expect(shellPath("subAgent1")).toBe("subAgent1");
+    expect(shellPath("my agents/sub")).toBe("'my agents/sub'");
+    expect(shellPath("it's")).toBe("'it'\\''s'");
   });
 });

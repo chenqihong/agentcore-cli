@@ -1,18 +1,35 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import z from "zod";
 import { DEFAULT_ENDPOINT_QUALIFIER, runtimeLogGroup } from "../../core/observability/index";
 import { InputValidationError, ResourceNotFoundError } from "../../errors";
 import type { AppIO } from "../../io";
 import { withProject } from "../../middleware";
 import { DEFAULT_TARGET_NAME } from "../../projectSchemas/aws-targets";
-import type { ProjectRuntime } from "../../projectSchemas/runtime";
-import { createHandler, flag, ProjectKey, Router } from "../../router";
+import { createHandler, flag, ProjectKey, Router, type Context } from "../../router";
 import type { Core } from "../../handlers/types";
-import type { Project, ResolvedDeployedResource } from "../../handlers/project/types";
+import type {
+  Project,
+  ProjectManager,
+  ResolvedDeployedResource,
+} from "../../handlers/project/types";
 import { JsonKey } from "../../handlers/keys";
 import { JsonRendererKey } from "../../tui";
-import { CODEX_CONFIG_FILE, isCodexRuntime } from "./template";
+import { CODEX_CONFIG_FILE } from "./template";
+import {
+  agentRuntimes,
+  chooseAcrossProjects,
+  chooseAgentRuntime,
+  DEFAULT_SCAN_DEPTH,
+  MAX_SCAN_DEPTH,
+  renderAgentList,
+  renderProjectList,
+  scanProjects,
+  deployedTargets,
+  type AgentRuntime,
+  isInside,
+  type ArnLookup,
+} from "./select";
 
 /**
  * `agentcore view config` and `agentcore view outputs`, registered in
@@ -36,36 +53,6 @@ export const CONFIG_FIELD_EFFECTS: Record<string, string> = {
     "sync and includeGit: next invoke; retainOnDelete: the results bucket, after agentcore deploy",
 };
 
-type AgentRuntime = Pick<ProjectRuntime, "name" | "codeLocation" | "tags">;
-
-/** The third-party agent runtimes of the project. */
-export function agentRuntimes(project: Pick<Project, "spec">): AgentRuntime[] {
-  return project.spec.runtimes.filter(isCodexRuntime);
-}
-
-export function selectAgentRuntime(
-  project: Pick<Project, "spec">,
-  name: string | undefined,
-): AgentRuntime {
-  const runtimes = agentRuntimes(project);
-  if (name !== undefined) {
-    const runtime = runtimes.find((candidate) => candidate.name === name);
-    if (runtime) return runtime;
-    throw new ResourceNotFoundError(
-      `no Codex runtime '${name}' in this project. Codex runtimes: ${runtimes.map((r) => r.name).join(", ") || "none"}.`,
-    );
-  }
-  if (runtimes.length === 1) return runtimes[0]!;
-  if (runtimes.length === 0) {
-    throw new InputValidationError(
-      "this project has no Codex runtime: 'agentcore view' shows the config and outputs of a project created with --template agent-codex",
-    );
-  }
-  throw new InputValidationError(
-    `the project has several Codex runtimes; pass --name: ${runtimes.map((r) => r.name).join(", ")}.`,
-  );
-}
-
 export function readAgentConfig(project: Pick<Project, "rootPath">, runtime: AgentRuntime) {
   const relative = `${runtime.codeLocation}/${CODEX_CONFIG_FILE}`;
   let config: Record<string, unknown>;
@@ -79,16 +66,45 @@ export function readAgentConfig(project: Pick<Project, "rootPath">, runtime: Age
   return { path: relative, config };
 }
 
-export function configView(project: Pick<Project, "rootPath" | "spec">, name?: string) {
-  const runtime = selectAgentRuntime(project, name);
+/** A path for a shell command: as is when plain, else single-quoted. */
+export function shellPath(path: string): string {
+  return /^[A-Za-z0-9_./-]+$/.test(path) ? path : `'${path.replace(/'/g, "'\\''")}'`;
+}
+
+/**
+ * Where the shown project is, from the folder the view runs in: undefined when the view runs in
+ * the project (or below it), else the relative path. The paths and commands the view prints are
+ * relative to the project, so outside it they get this folder in front, and commands that must run
+ * in the project (agentcore logs, agentcore view config) a `cd` to it.
+ */
+export type ViewPlace = { projectDir?: string };
+
+const inProject = (place: ViewPlace, path: string) =>
+  place.projectDir ? `${place.projectDir}/${path}` : path;
+const runInProject = (place: ViewPlace, command: string) =>
+  place.projectDir ? `cd ${shellPath(place.projectDir)} && ${command}` : command;
+
+export function configView(
+  project: Pick<Project, "rootPath" | "spec">,
+  name?: string,
+  place: ViewPlace = {},
+) {
+  const runtimes = agentRuntimes(project);
+  const runtime =
+    name === undefined ? runtimes[0] : runtimes.find((candidate) => candidate.name === name);
+  if (!runtime) {
+    throw new ResourceNotFoundError(
+      `no Codex runtime ${name === undefined ? "" : `'${name}' `}in this project`,
+    );
+  }
   const { path, config } = readAgentConfig(project, runtime);
   return {
     runtime: runtime.name,
     agent: String(config.agent ?? "codex"),
-    path,
+    path: inProject(place, path),
     systemPrompt:
       typeof config.systemPromptFile === "string"
-        ? `${runtime.codeLocation}/${config.systemPromptFile}`
+        ? inProject(place, `${runtime.codeLocation}/${config.systemPromptFile}`)
         : undefined,
     config,
     effects: CONFIG_FIELD_EFFECTS,
@@ -199,8 +215,9 @@ export function outputsView(
     | undefined,
   description: DeployedRuntimeDescription | undefined,
   sessions?: SessionListing,
+  place: ViewPlace = {},
 ) {
-  const { runtime, agent, path, config } = configView(project, name);
+  const { runtime, agent, path, config } = configView(project, name, place);
   const results = (config.results ?? {}) as {
     sync?: boolean;
     retainOnDelete?: boolean;
@@ -233,15 +250,16 @@ export function outputsView(
             }
           : undefined,
       sessionsError: sessions && "error" in sessions ? sessions.error : undefined,
-      local: `.agentcore-dev/results/<session-id>/ (agentcore dev)`,
+      local: `${inProject(place, ".agentcore-dev/results/<session-id>/")} (agentcore dev)`,
     },
     progress: {
       stream:
         'the events \'agentcore invoke\' streams back; the last one, {"type": "result"}, has run_ok, final_message and results',
       logGroup,
-      logsCommand: `agentcore logs runtime --name ${runtime}`,
+      logsCommand: runInProject(place, `agentcore logs runtime --name ${runtime}`),
     },
     config: path,
+    configCommand: runInProject(place, "agentcore view config"),
     executionRole: description?.roleArn,
     notes: [
       "Each invoke syncs the session's workspace to the results location when it ends, writing only what changed; empty folders do not appear in S3.",
@@ -289,7 +307,7 @@ export function renderOutputsView(view: ReturnType<typeof outputsView>): string 
     `  read them: ${view.progress.logsCommand}`,
     "",
     "Configuration",
-    `  ${view.config} (agentcore view config)`,
+    `  ${view.config} (${view.configCommand})`,
     ...(view.executionRole ? ["", "Execution role", `  ${view.executionRole}`] : []),
     "",
     "Notes",
@@ -299,7 +317,28 @@ export function renderOutputsView(view: ReturnType<typeof outputsView>): string 
   return lines.join("\n");
 }
 
-const nameFlag = flag("name", "the Codex runtime in this project", z.string().optional());
+const nameFlag = flag(
+  "name",
+  "the Codex runtime in this project, or outside a project the Codex project",
+  z.string().optional(),
+);
+const arnFlag = flag(
+  "arn",
+  "the deployed ARN of the Codex runtime (instead of --name)",
+  z.string().min(1).optional(),
+);
+const targetFlag = flag(
+  "target",
+  "project deployment target",
+  z.string().min(1).default(DEFAULT_TARGET_NAME),
+);
+const depthFlag = flag(
+  "depth",
+  `outside a project, how many folder levels down to look for Codex projects (default ${DEFAULT_SCAN_DEPTH}, at most ${MAX_SCAN_DEPTH})`,
+  z.number().int().min(1).max(MAX_SCAN_DEPTH).optional(),
+);
+const viewFlags = [nameFlag, arnFlag, targetFlag, depthFlag];
+export type ViewFlags = { name?: string; arn?: string; target: string; depth?: number };
 
 export type ViewDependencies = {
   /** The deployed runtime, or undefined when it is not deployed to the target. */
@@ -310,7 +349,99 @@ export type ViewDependencies = {
   ) => Promise<ResolvedDeployedResource | undefined>;
   describe?: (deployed: ResolvedDeployedResource) => Promise<DeployedRuntimeDescription>;
   sessions?: (deployed: ResolvedDeployedResource, bucket: string) => Promise<SessionListing>;
+  /** The ARNs of one project's runtimes, by target. */
+  lookupArns?: (rootPath: string) => Promise<ArnLookup>;
 };
+
+/**
+ * The deployed ARNs of a project's runtimes, from its stacks: the same read-only lookup as
+ * `agentcore status` (resolveProjectResources: STS, CloudFormation DescribeStacks). The ARN is not
+ * in agentcore/.cli/deployed-state.json, which records only the stack. Only the targets that file
+ * records a stack for are looked up, so a project never deployed costs no AWS call. A failed lookup
+ * is recorded per target and shown in the list, never thrown.
+ */
+export async function lookupProjectArns(
+  projectManager: Pick<ProjectManager, "resolve" | "resolveProjectResources">,
+  rootPath: string,
+): Promise<ArnLookup> {
+  const lookup: ArnLookup = { arns: {}, errors: {} };
+  const targets = deployedTargets({ rootPath });
+  if (targets.length === 0) return lookup;
+  const project = await projectManager.resolve({ filePath: rootPath });
+  if (!project) return lookup;
+  for (const target of targets) {
+    try {
+      const resolved = await projectManager.resolveProjectResources(project, { target });
+      for (const resource of resolved.resources) {
+        if (resource.resourceType !== "runtime" || resource.deploymentState !== "deployed")
+          continue;
+        if (!("arn" in resource)) continue;
+        (lookup.arns[target] ??= {})[resource.name] = resource.arn;
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      lookup.errors[target] = message.split("\n")[0]!.slice(0, 160);
+    }
+  }
+  return lookup;
+}
+
+/**
+ * What a view shows: one runtime, or a list. In a project, the per-project rules
+ * (chooseAgentRuntime); outside one, the scan (chooseAcrossProjects). The ARNs are looked up only
+ * when they are needed: for --arn, and for a list; never for a single runtime shown by --name or by
+ * the folder it is run in.
+ */
+export async function selectForView(input: {
+  cwd: string;
+  flags: ViewFlags;
+  inProject: Project | undefined;
+  lookupArns: (rootPath: string) => Promise<ArnLookup>;
+  resolveProject: (rootPath: string) => Promise<Project | undefined>;
+}): Promise<
+  | { kind: "one"; project: Project; runtime: string; target?: string }
+  | {
+      kind: "runtimes";
+      selection: Extract<ReturnType<typeof chooseAgentRuntime>, { kind: "list" }>;
+    }
+  | {
+      kind: "projects";
+      selection: Extract<ReturnType<typeof chooseAcrossProjects>, { kind: "list" }>;
+    }
+> {
+  const { cwd, flags, inProject, lookupArns } = input;
+  if (inProject) {
+    let lookup = flags.arn !== undefined ? await lookupArns(inProject.rootPath) : undefined;
+    let selection = chooseAgentRuntime(inProject, { ...flags, cwd, lookup });
+    if (selection.kind === "list" && lookup === undefined) {
+      lookup = await lookupArns(inProject.rootPath);
+      selection = chooseAgentRuntime(inProject, { ...flags, cwd, lookup });
+    }
+    return selection.kind === "one"
+      ? {
+          kind: "one",
+          project: inProject,
+          runtime: selection.runtime.name,
+          target: selection.target,
+        }
+      : { kind: "runtimes", selection };
+  }
+  const scan = scanProjects(cwd, flags.depth ?? DEFAULT_SCAN_DEPTH);
+  const lookupAll = async () =>
+    Object.fromEntries(
+      await Promise.all(scan.roots.map(async (root) => [root, await lookupArns(root)] as const)),
+    );
+  let lookups = flags.arn !== undefined ? await lookupAll() : undefined;
+  let selection = chooseAcrossProjects({ ...flags, cwd, scan, lookups });
+  if (selection.kind === "list" && lookups === undefined) {
+    lookups = await lookupAll();
+    selection = chooseAcrossProjects({ ...flags, cwd, scan, lookups });
+  }
+  if (selection.kind === "list") return { kind: "projects", selection };
+  const project = await input.resolveProject(selection.rootPath);
+  if (!project) throw new ResourceNotFoundError(`no AgentCore project at ${selection.rootPath}`);
+  return { kind: "one", project, runtime: selection.runtime, target: selection.target };
+}
 
 export function createCodexViewHandler(
   core: Core,
@@ -320,6 +451,8 @@ export function createCodexViewHandler(
   const resolveDeployed =
     dependencies.resolveDeployed ??
     (async (project: Project, target: string, name: string) => {
+      // No stack recorded for the target: not deployed, and no AWS call (the resolver would throw).
+      if (!deployedTargets(project).includes(target)) return undefined;
       try {
         return await core.projectManager.resolveDeployedResource(project, {
           target,
@@ -340,50 +473,96 @@ export function createCodexViewHandler(
         credentials: deployed.credentialProvider,
       }) as Promise<DeployedRuntimeDescription>);
 
-  return new Router(
-    "view",
-    "show a Codex runtime's config, and where its results, progress and logs are",
-  )
-    .use(withProject({ projectManager: core.projectManager }))
-    .handler(
-      createHandler({
-        name: "config",
-        description:
-          "show the agent's config file (agent-config.json) and where each setting takes effect",
-        flags: [nameFlag],
-        handle: async (ctx, flags) => {
-          const view = configView(ctx.require(ProjectKey), flags.name);
-          if (ctx.require(JsonKey)) ctx.require(JsonRendererKey).renderJson(view);
-          else io.stdout.write(renderConfigView(view));
-        },
-      }),
+  const lookupArns =
+    dependencies.lookupArns ??
+    ((rootPath: string) => lookupProjectArns(core.projectManager, rootPath));
+
+  async function pick(
+    ctx: Context,
+    flags: ViewFlags,
+    command: string,
+  ): Promise<{ project: Project; runtime: string; target?: string; place: ViewPlace } | undefined> {
+    const cwd = process.cwd();
+    const selected = await selectForView({
+      cwd,
+      flags,
+      inProject: ctx.value(ProjectKey),
+      lookupArns,
+      resolveProject: (rootPath) => core.projectManager.resolve({ filePath: rootPath }),
+    });
+    if (selected.kind === "one") {
+      const place: ViewPlace = isInside(selected.project.rootPath, cwd)
+        ? {}
+        : { projectDir: relative(cwd, selected.project.rootPath) };
+      return { ...selected, place };
+    }
+    const json = ctx.require(JsonKey);
+    if (selected.kind === "runtimes") {
+      if (json) ctx.require(JsonRendererKey).renderJson({ runtimes: selected.selection.rows });
+      else
+        io.stdout.write(
+          renderAgentList(selected.selection.rows, selected.selection.target, command),
+        );
+    } else {
+      if (json) ctx.require(JsonRendererKey).renderJson({ projects: selected.selection.rows });
+      else io.stdout.write(renderProjectList(selected.selection, command, cwd));
+    }
+    return undefined;
+  }
+
+  return (
+    new Router(
+      "view",
+      "show a Codex runtime's config, and where its results, progress and logs are",
     )
-    .handler(
-      createHandler({
-        name: "outputs",
-        description: "show where the agent's results, progress (events, logs), config and role are",
-        flags: [
-          nameFlag,
-          flag(
-            "target",
-            "project deployment target",
-            z.string().min(1).default(DEFAULT_TARGET_NAME),
-          ),
-        ],
-        handle: async (ctx, flags) => {
-          const project = ctx.require(ProjectKey);
-          const runtime = selectAgentRuntime(project, flags.name);
-          const deployed = await resolveDeployed(project, flags.target, runtime.name);
-          const description = deployed ? await describe(deployed) : undefined;
-          const bucket = resultsBucket(description);
-          const sessions =
-            deployed && bucket
-              ? await (dependencies.sessions ?? listSessionsInS3)(deployed, bucket)
-              : undefined;
-          const view = outputsView(project, runtime.name, deployed, description, sessions);
-          if (ctx.require(JsonKey)) ctx.require(JsonRendererKey).renderJson(view);
-          else io.stdout.write(renderOutputsView(view));
-        },
-      }),
-    );
+      // Optional: outside a project, the view looks for the Codex projects below the folder.
+      .use(withProject({ projectManager: core.projectManager, optional: true }))
+      .handler(
+        createHandler({
+          name: "config",
+          description:
+            "show the agent's config file (agent-config.json) and where each setting takes effect",
+          flags: viewFlags,
+          handle: async (ctx, flags) => {
+            const picked = await pick(ctx, flags, "agentcore view config");
+            if (!picked) return;
+            const view = configView(picked.project, picked.runtime, picked.place);
+            if (ctx.require(JsonKey)) ctx.require(JsonRendererKey).renderJson(view);
+            else io.stdout.write(renderConfigView(view));
+          },
+        }),
+      )
+      .handler(
+        createHandler({
+          name: "outputs",
+          description:
+            "show where the agent's results, progress (events, logs), config and role are",
+          flags: viewFlags,
+          handle: async (ctx, flags) => {
+            const picked = await pick(ctx, flags, "agentcore view outputs");
+            if (!picked) return;
+            const { project } = picked;
+            // An --arn names the target it was deployed to.
+            const target = picked.target ?? flags.target;
+            const deployed = await resolveDeployed(project, target, picked.runtime);
+            const description = deployed ? await describe(deployed) : undefined;
+            const bucket = resultsBucket(description);
+            const sessions =
+              deployed && bucket
+                ? await (dependencies.sessions ?? listSessionsInS3)(deployed, bucket)
+                : undefined;
+            const view = outputsView(
+              project,
+              picked.runtime,
+              deployed,
+              description,
+              sessions,
+              picked.place,
+            );
+            if (ctx.require(JsonKey)) ctx.require(JsonRendererKey).renderJson(view);
+            else io.stdout.write(renderOutputsView(view));
+          },
+        }),
+      )
+  );
 }
