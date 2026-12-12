@@ -23,6 +23,7 @@ import {
   isInside,
   MAX_SCAN_DEPTH,
   scanProjects,
+  runtimeIdOf,
   type ArnLookup,
 } from "./select";
 import { lookupProjectArns, resultsBucket, type DeployedRuntimeDescription } from "./view";
@@ -414,7 +415,9 @@ export function renderPreview(plans: ProjectPlan[], keepResults: boolean): strin
       if (target.stackExists) {
         lines.push(`    stack ${target.stackName ?? "?"}: runtime, execution role and policy`);
         for (const runtime of target.runtimes)
-          lines.push(`      runtime ${runtime.name}${runtime.arn ? `  ${runtime.arn}` : ""}`);
+          lines.push(
+            `      runtime ${runtime.name}${runtime.arn ? `  ${runtimeIdOf(runtime.arn)}` : ""}`,
+          );
         for (const other of target.others) lines.push(`      also: ${other}`);
       } else if (target.stackName) {
         lines.push(`    stack ${target.stackName}: already deleted`);
@@ -450,7 +453,7 @@ export function renderPreview(plans: ProjectPlan[], keepResults: boolean): strin
 export function confirmQuestion(count: number): string {
   return (
     `Type '${CONFIRM_WORD}' to delete all ${count} project${count === 1 ? "" : "s"} listed above ` +
-    "(to delete only one, run with --name <project> or --arn <ARN>): "
+    "(to delete only one, run with --name <project> or --arn <runtime ID>): "
   );
 }
 
@@ -758,7 +761,7 @@ export function createUndeployHandler(core: Core, io: AppIO, options: UndeployHa
       ),
       flag(
         "arn",
-        "only the Codex project deployed with this runtime ARN",
+        "only the Codex project deployed with this runtime, by its ARN or its runtime ID (the last part of the ARN)",
         z.string().min(1).optional(),
       ),
       flag(

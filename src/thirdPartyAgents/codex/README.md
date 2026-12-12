@@ -62,9 +62,12 @@ agentcore view config | agentcore view outputs
        project; dot folders, `node_modules`, `__pycache__`, `dist`, `build`, `cdk.out` and `venv`
        skipped; symlinks not followed; at most 2000 folders). One is shown; several are listed by
        creation time (the runtime's `agentcore:created-at` tag, UTC to the second) with their
-       agent type, ARN and path, and `--name <project>` or `--arn <ARN>` picks one. `--name`
-       and `--arn` exclude each other. Nothing is stored for this: it is read from each project
-       every time.
+       agent type, runtime ID and path, and `--name <project>` or `--arn <runtime ID>` picks one.
+       `--name` and `--arn` exclude each other. Nothing is stored for this: it is read from each
+       project every time.
+     - Text output shows no account ID, so a list can be shown on screen: a runtime by its runtime
+       ID (the last part of its ARN, `runtimeIdOf` in `select.ts`), the execution role by its name.
+       `--json` keeps the full ARNs. `--arn` takes the full ARN or the runtime ID.
      - The ARNs come from each project's deployed stack, read-only (`lookupProjectArns` in
        `view.ts`, the same lookup as `agentcore status`: STS and CloudFormation `DescribeStacks`).
        `agentcore/.cli/deployed-state.json` records only the stack (`stackArn`), not the runtime
@@ -81,7 +84,8 @@ agentcore view config | agentcore view outputs
      listing that fails is only a hint).
 5. **Deleting the cloud resources: `agentcore undeploy`** (`undeploy.ts`)
    - Which projects: the view's rules. In a project, that one; outside one, every Codex project
-     below the folder (the same scan), or only the one `--name <project>` or `--arn <ARN>` picks.
+     below the folder (the same scan), or only the one `--name <project>` or `--arn <runtime ID>`
+     picks. The preview names each runtime by its runtime ID.
      Other projects are never touched, and no project folder is deleted.
    - It previews every resource of every project, says in capitals that the results buckets are
      deleted and cannot be recovered (`--keep-results` keeps them), and asks for the word

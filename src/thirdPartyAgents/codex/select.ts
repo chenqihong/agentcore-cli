@@ -153,12 +153,12 @@ export function chooseAgentRuntime(
       for (const [name, arn] of Object.entries(arns)) {
         const runtime = runtimes.find((candidate) => candidate.name === name);
         if (!runtime) continue;
-        if (arn === options.arn) return { kind: "one", runtime, target };
-        known.push(arn);
+        if (matchesArn(arn, options.arn)) return { kind: "one", runtime, target };
+        known.push(runtimeIdOf(arn));
       }
     }
     throw new ResourceNotFoundError(
-      `no Codex runtime of this project was deployed with ARN ${options.arn}. ` +
+      `no Codex runtime of this project was deployed with ARN or runtime ID ${options.arn}. ` +
         (known.length ? `Deployed Codex runtimes: ${known.join(", ")}.` : "None is deployed yet."),
     );
   }
@@ -175,12 +175,40 @@ export function chooseAgentRuntime(
   return { kind: "list", rows: agentRows(project, options.target, lookup), target: options.target };
 }
 
-/** The ARN, or why there is none. */
+/**
+ * The runtime ID: the last part of a runtime ARN (`arn:aws:bedrock-agentcore:<region>:<account>:
+ * runtime/<id>`). Text output shows it instead of the ARN, which holds the account ID, so lists
+ * can be shown on screen; --json keeps the full ARN.
+ */
+export function runtimeIdOf(arn: string): string {
+  return arn.slice(arn.lastIndexOf("/") + 1);
+}
+
+/** Whether `wanted` (from --arn) names this runtime: its full ARN, or its runtime ID. */
+export function matchesArn(arn: string, wanted: string): boolean {
+  return arn === wanted || runtimeIdOf(arn) === wanted;
+}
+
+/** The runtime ID, or why there is none. */
 export function arnCell(row: Pick<AgentRow, "arn" | "arnError">, target: string): string {
-  if (row.arn) return row.arn;
+  if (row.arn) return runtimeIdOf(row.arn);
   if (row.arnError)
     return `unknown: could not read the stack of target ${target} (${row.arnError})`;
   return `not deployed (target ${target})`;
+}
+
+/**
+ * The last line of a list: how to pick one, with a runtime ID from the list as the example when
+ * one is deployed (--arn takes a runtime ID as well as an ARN).
+ */
+export function pickHint(
+  command: string,
+  rows: Array<Pick<AgentRow, "arn">>,
+  nameIs: string,
+): string {
+  const deployed = rows.find((row) => row.arn !== undefined);
+  const example = deployed ? runtimeIdOf(deployed.arn!) : "<runtime ID>";
+  return `Use '${command} --arn ${example}' (a runtime ID from the list, or its full ARN) to see one of them, or '${command} --name <${nameIs}>'.`;
 }
 
 export function renderAgentList(rows: AgentRow[], target: string, command: string): string {
@@ -190,7 +218,7 @@ export function renderAgentList(rows: AgentRow[], target: string, command: strin
     row.agent,
     arnCell(row, target),
   ]);
-  const header = ["NAME", "CREATED (UTC)", "AGENT", "ARN"];
+  const header = ["NAME", "CREATED (UTC)", "AGENT", "RUNTIME ID"];
   const widths = header.map((title, column) =>
     Math.max(title.length, ...cells.map((cell) => cell[column]!.length)),
   );
@@ -204,7 +232,7 @@ export function renderAgentList(rows: AgentRow[], target: string, command: strin
     line(header),
     ...cells.map(line),
     "",
-    `Use '${command} --arn <ARN>' to see one of them, or '${command} --name <name>'.`,
+    pickHint(command, rows, "name"),
     "",
   ].join("\n");
 }
@@ -373,12 +401,12 @@ export function chooseAcrossProjects(options: {
     for (const row of rows) {
       for (const [target, arns] of Object.entries(lookups[row.rootPath]?.arns ?? {})) {
         const arn = arns[row.runtime];
-        if (arn === options.arn) return one(row, target);
-        if (arn) known.push(arn);
+        if (arn && matchesArn(arn, options.arn)) return one(row, target);
+        if (arn) known.push(runtimeIdOf(arn));
       }
     }
     throw new ResourceNotFoundError(
-      `no Codex project ${where} was deployed with ARN ${options.arn}. ` +
+      `no Codex project ${where} was deployed with ARN or runtime ID ${options.arn}. ` +
         (known.length
           ? `Deployed: ${[...new Set(known)].join(", ")}.`
           : "None of them is deployed yet."),
@@ -413,7 +441,7 @@ export function renderProjectList(
     arnCell(row, selection.target),
     row.path,
   ]);
-  const header = ["PROJECT", "CREATED (UTC)", "AGENT", "ARN", "PATH"];
+  const header = ["PROJECT", "CREATED (UTC)", "AGENT", "RUNTIME ID", "PATH"];
   const widths = header.map((title, column) =>
     Math.max(title.length, ...cells.map((cell) => cell[column]!.length)),
   );
@@ -432,7 +460,7 @@ export function renderProjectList(
         ]
       : []),
     "",
-    `Use '${command} --arn <ARN>' to see one of them, or '${command} --name <project>'.`,
+    pickHint(command, selection.rows, "project"),
     "",
   ].join("\n");
 }

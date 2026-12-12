@@ -17,6 +17,8 @@ import {
   chooseAgentRuntime,
   deployedTargets,
   renderAgentList,
+  renderProjectList,
+  runtimeIdOf,
   scanProjects,
   type ArnLookup,
 } from "./select";
@@ -204,9 +206,47 @@ describe("outside any project: the Codex projects below the folder", () => {
       runtime: "agent",
       target: "staging",
     });
+    // The runtime ID (the last part of the ARN) finds it too.
+    expect(
+      chooseAcrossProjects({
+        cwd: parent,
+        target: "default",
+        arn: "subAgent2_default_agent-AbC",
+        lookups,
+      }),
+    ).toMatchObject({ kind: "one", rootPath: join(parent, "subAgent2"), target: "staging" });
+    // Unknown: the message lists the runtime IDs that are deployed, not their ARNs.
     expect(() =>
-      chooseAcrossProjects({ cwd: parent, target: "default", arn: ARN("nope"), lookups }),
-    ).toThrow(ARN("mainAgent"));
+      chooseAcrossProjects({
+        cwd: parent,
+        target: "default",
+        arn: "nope_default_agent-AbC",
+        lookups,
+      }),
+    ).toThrow("Deployed: mainAgent_default_agent-AbC, subAgent2_default_agent-AbC.");
+    // The message names no ARN (it would show the account ID).
+    let message = "";
+    try {
+      chooseAcrossProjects({ cwd: parent, target: "default", arn: ARN("nope"), lookups });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain("Deployed: ");
+    expect(message.split("Deployed: ")[1]).not.toContain("arn:");
+  });
+
+  test("the project list shows runtime IDs and uses the first deployed one as the example", async () => {
+    const { parent, lookups } = await myAgents();
+    const selection = chooseAcrossProjects({ cwd: parent, target: "default", lookups });
+    if (selection.kind !== "list") throw new Error("expected a list");
+    const text = renderProjectList(selection, "agentcore view config", parent);
+    expect(text).toContain("mainAgent_default_agent-AbC");
+    expect(text).not.toContain("arn:");
+    expect(text).toContain("Use 'agentcore view config --arn mainAgent_default_agent-AbC'");
+  });
+
+  test("runtimeIdOf: the part after the last slash", () => {
+    expect(runtimeIdOf(ARN("x"))).toBe("x_default_agent-AbC");
   });
 
   test("--name: the project of that name; two folders with the same project name are refused", async () => {
@@ -361,6 +401,22 @@ describe("in a project: its own Codex runtimes", () => {
         lookup: arns,
       }),
     ).toMatchObject({ kind: "one", runtime: { name: "sub_b" }, target: "staging" });
+    expect(
+      chooseAgentRuntime(project, {
+        arn: "sub_b_default_agent-AbC",
+        cwd: project.rootPath,
+        target: "default",
+        lookup: arns,
+      }),
+    ).toMatchObject({ kind: "one", runtime: { name: "sub_b" }, target: "staging" });
+    expect(() =>
+      chooseAgentRuntime(project, {
+        arn: "nope",
+        cwd: project.rootPath,
+        target: "default",
+        lookup: arns,
+      }),
+    ).toThrow("Deployed Codex runtimes: agent_default_agent-AbC, sub_b_default_agent-AbC.");
     expect(() =>
       chooseAgentRuntime(project, {
         name: "agent",
@@ -397,7 +453,25 @@ describe("in a project: its own Codex runtimes", () => {
       "agentcore view config",
     );
     expect(text).toContain("not deployed (target default)");
-    expect(text).toContain("Use 'agentcore view config --arn <ARN>' to see one of them");
+    expect(text).toContain(
+      "Use 'agentcore view config --arn <runtime ID>' (a runtime ID from the list, or its full ARN) to see one of them",
+    );
+  });
+
+  test("a deployed runtime is listed by its runtime ID, never its ARN, and is the example", () => {
+    const text = renderAgentList(
+      [
+        { name: "agent", agent: "codex", config: "app/agent/agent-config.json" },
+        { name: "sub_b", agent: "codex", config: "app/sub_b/agent-config.json", arn: ARN("sub_b") },
+      ],
+      "default",
+      "agentcore view config",
+    );
+    expect(text).toContain("RUNTIME ID");
+    expect(text).toContain("sub_b_default_agent-AbC");
+    expect(text).not.toContain("arn:");
+    expect(text).not.toContain("123456789012");
+    expect(text).toContain("Use 'agentcore view config --arn sub_b_default_agent-AbC'");
   });
 });
 
@@ -419,7 +493,7 @@ describe("agentcore view, run in the folder that holds the projects", () => {
     expect(list.indexOf("subAgent1")).toBeLessThan(list.indexOf("mainAgent"));
     expect(list).toContain("not deployed (target default)");
     expect(list).toContain(
-      "Use 'agentcore view config --arn <ARN>' to see one of them, or 'agentcore view config --name <project>'.",
+      "Use 'agentcore view config --arn <runtime ID>' (a runtime ID from the list, or its full ARN) to see one of them, or 'agentcore view config --name <project>'.",
     );
     expect(list).not.toContain("plainAgent");
     expect((await run(["view", "config", "--name", "subAgent1"], parent)).stdout()).toContain(
@@ -439,7 +513,7 @@ describe("agentcore view, run in the folder that holds the projects", () => {
     ]);
     const outputs = (await run(["view", "outputs"], parent)).stdout();
     expect(outputs).toContain("(3), oldest first:");
-    expect(outputs).toContain("Use 'agentcore view outputs --arn <ARN>'");
+    expect(outputs).toContain("Use 'agentcore view outputs --arn <runtime ID>'");
   });
 
   test("--name from the folder above: paths and commands name the project folder", async () => {

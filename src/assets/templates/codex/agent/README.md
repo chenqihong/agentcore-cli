@@ -39,8 +39,9 @@ microVM, and the server and the deployment both refuse any other value.
 
 `agentcore view outputs` prints the bucket, the log group and the role of the deployed Runtime.
 Run it in this project, or in the folder that holds several agent projects: there it lists them
-by creation time with their ARNs, and `--name <project>` or `--arn <ARN>` picks one. `agentcore
-view config` works the same way.
+by creation time with their runtime IDs (the last part of the runtime ARN), and `--name <project>`
+or `--arn <runtime ID>` picks one (`--arn` also takes the full ARN). Text output shows no account
+ID; `--json` has the full ARNs. `agentcore view config` works the same way.
 
 - Final results: the session's workspace, synced to `s3://<bucket>/sessions/<session-id>/` after each
   invoke, `.git` included. Empty folders do not appear in S3.

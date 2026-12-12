@@ -284,6 +284,11 @@ function renderSessions(results: ReturnType<typeof outputsView>["results"]): str
   return [heading, ...sessions.shown.map((path) => `    ${path}`)];
 }
 
+/** A role name from its ARN (`arn:aws:iam::<account>:role/<path/><name>`). */
+export function roleNameOf(arn: string): string {
+  return arn.slice(arn.lastIndexOf("/") + 1);
+}
+
 export function renderOutputsView(view: ReturnType<typeof outputsView>): string {
   const lines = [
     view.deployed
@@ -308,7 +313,8 @@ export function renderOutputsView(view: ReturnType<typeof outputsView>): string 
     "",
     "Configuration",
     `  ${view.config} (${view.configCommand})`,
-    ...(view.executionRole ? ["", "Execution role", `  ${view.executionRole}`] : []),
+    // The role name only: its ARN holds the account ID (--json has it).
+    ...(view.executionRole ? ["", "Execution role", `  ${roleNameOf(view.executionRole)}`] : []),
     "",
     "Notes",
     ...view.notes.map((note) => `  - ${note}`),
@@ -324,7 +330,7 @@ const nameFlag = flag(
 );
 const arnFlag = flag(
   "arn",
-  "the deployed ARN of the Codex runtime (instead of --name)",
+  "the Codex runtime to show, by its ARN or its runtime ID (the last part of the ARN, as the lists show it); instead of --name",
   z.string().min(1).optional(),
 );
 const targetFlag = flag(

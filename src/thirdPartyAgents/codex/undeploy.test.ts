@@ -269,7 +269,7 @@ describe("agentcore undeploy, run in the folder that holds the projects", () => 
     await run;
     expect(questions).toEqual([confirmQuestion(2)]);
     expect(questions[0]).toContain("Type 'delete' to delete all 2 projects listed above");
-    expect(questions[0]).toContain("--name <project> or --arn <ARN>");
+    expect(questions[0]).toContain("--name <project> or --arn <runtime ID>");
     expect(io.stdout()).toContain(
       "The results buckets are deleted too: the results in them CANNOT be recovered.",
     );
@@ -294,9 +294,11 @@ describe("agentcore undeploy, run in the folder that holds the projects", () => 
       "results bucket results-mainagent (2 objects): emptied and deleted",
       `log group ${logGroupOf("subAgent1")}`,
       "CANNOT be recovered",
+      `runtime agent  ${runtimeId("mainAgent")}`,
     ]) {
       expect(preview).toContain(line);
     }
+    expect(preview).not.toContain("arn:");
     expect(preview).not.toContain("plainAgent");
   });
 

@@ -9,7 +9,14 @@ import {
   TestGlobalConfigAccessor,
   testIO,
 } from "../../testing";
-import { configView, listSessions, outputsView, renderOutputsView, shellPath } from "./view";
+import {
+  configView,
+  listSessions,
+  outputsView,
+  renderOutputsView,
+  roleNameOf,
+  shellPath,
+} from "./view";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(() => Promise.all(cleanups.splice(0).map((cleanup) => cleanup())));
@@ -126,6 +133,14 @@ describe("agentcore view outputs", () => {
     expect(text).toContain("Runtime 'agent' (codex) on target 'default' (us-west-2)");
     expect(text).toContain("aws s3 ls s3://proj-results-bucket/sessions/");
     expect(text).toContain("empty folders do not appear in S3");
+    // Text shows the role name only; the ARN (with the account ID) stays in --json.
+    expect(text).toContain("Execution role\n  proj-agentExecutionRole");
+    expect(text).not.toContain("arn:");
+    expect(text).not.toContain("123456789012");
+  });
+
+  test("roleNameOf keeps only the name, also for a role with a path", () => {
+    expect(roleNameOf("arn:aws:iam::123456789012:role/service-role/my-role")).toBe("my-role");
   });
 
   test("falls back to the results bucket variable when the mount is not reported", async () => {
