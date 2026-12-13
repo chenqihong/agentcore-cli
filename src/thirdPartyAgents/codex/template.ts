@@ -1,6 +1,12 @@
 import { TEMPLATE_TAG_KEY } from "../../projectSchemas/tags";
 import type { ProjectRuntime } from "../../projectSchemas/runtime";
 import type { RuntimeTemplateProfile } from "../../handlers/project/templateProfile";
+import {
+  CONFIG_FILE,
+  CREATED_AT_TAG_KEY,
+  createdAtTag,
+  SHARED_CDK_ASSET_DIR,
+} from "../common/agent";
 
 /**
  * The `agent-codex` template: the whole Codex agent loop runs in an AgentCore Runtime microVM,
@@ -11,23 +17,20 @@ export const CODEX_TEMPLATE_NAME = "agent-codex";
 /** The `agentcore:template` tag value that marks a Codex runtime. Everything else keys off it. */
 export const CODEX_TEMPLATE_TAG_VALUE = "Codex";
 
-/** Where the files copied into a new project live, under src/assets/. */
+/** Where the Codex files copied into a new project live, under src/assets/ (sync.py and the
+ * project CDK are shared by every agent: ../common/agent.ts). */
 export const CODEX_AGENT_ASSET_DIR = "templates/codex/agent";
-export const CODEX_CDK_ASSET_DIR = "templates/codex/cdk";
+export const CODEX_CDK_ASSET_DIR = SHARED_CDK_ASSET_DIR;
 
-/**
- * The tag that records when a Codex runtime was added to the project: UTC, to the second
- * (`2026-12-12T06:15:30Z`), so that runtimes a main agent adds in quick succession still sort.
- */
-export const CREATED_AT_TAG_KEY = "agentcore:created-at";
-
-/** The created-at tag value for `now`. */
-export function createdAtTag(now: Date = new Date()): string {
-  return `${now.toISOString().slice(0, 19)}Z`;
-}
+export { CREATED_AT_TAG_KEY, createdAtTag };
 
 /** The per-project config file (the "配置单"), in the runtime's code folder. */
-export const CODEX_CONFIG_FILE = "agent-config.json";
+export const CODEX_CONFIG_FILE = CONFIG_FILE;
+
+/** The folder in the code folder that holds the staged Codex package (rewritten on every build). */
+export const CODEX_DIST = ".codex-dist";
+export const CODEX_DIST_GITIGNORE =
+  "# Written by agentcore build and deploy, which rewrite this folder.\n*\n";
 
 /**
  * Profile: no CLI model choice (the model is in agent-config.json), main.py as entrypoint, and the

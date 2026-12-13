@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { idFor } from "../../assets/templates/codex/cdk/ids";
+import { idFor } from "../../assets/templates/thirdparty-shared/cdk/ids";
 
 // idFor builds the construct IDs (and so the CloudFormation logical IDs) of each runtime's role,
 // policy, bucket and outputs in the project CDK. Two runtimes must never get the same ID.

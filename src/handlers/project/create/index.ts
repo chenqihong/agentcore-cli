@@ -45,7 +45,7 @@ import {
 } from "./region";
 import { chinaModelProviderRestriction } from "../../../core/project/manager";
 import { isChinaRegion } from "../../../core/partition";
-import { codexNextSteps } from "../../../thirdPartyAgents/codex/createNote";
+import { thirdPartyNextSteps } from "../../../thirdPartyAgents";
 import { harnessApiKeyCredentialName } from "../../../core/project/templates/harness";
 import { toLiteLlmGatewayModel } from "../../harness/liteLlmGateway";
 
@@ -212,7 +212,7 @@ export const createCreateProjectHandler = (config: CreateProjectHandlerConfig) =
           } else {
             config.io.stderr.write(`created project '${name}' in ./${name}\n`);
             config.io.stderr.write(
-              codexNextSteps(template, name, DEFAULT_CREATE_RUNTIME_NAME) ??
+              thirdPartyNextSteps(template, name, DEFAULT_CREATE_RUNTIME_NAME) ??
                 `next steps:\n  cd ${name}\n  ${createNextStep(createInput.scaffoldRuntimeInput !== undefined)}\n`,
             );
           }

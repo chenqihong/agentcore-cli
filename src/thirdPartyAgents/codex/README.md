@@ -115,22 +115,22 @@ agentcore view config | agentcore view outputs
 
 ## Hook points in the existing code
 
-Each one only imports and calls this folder. Line numbers are on branch `codex-codezip`, based on
+Each one only imports and calls `src/thirdPartyAgents/index.ts`, which serves every registered agent. Line numbers are on branch `codex-codezip`, based on
 upstream `v1.x` `efe9c22` (v1.7.0).
 
-| #   | File:line                                          | Change                                                                                                                                                                  | Why it has to be there                                                                                                                                              |
-| --- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `src/handlers/project/types.ts:93`                 | `"codex"` added to the `framework` enum                                                                                                                                 | The CLI picks a template's resolver by framework; the schema refuses any other value                                                                                |
-| 2   | `src/handlers/project/shortcuts.ts:19, 269`        | import, and `[CODEX_TEMPLATE_NAME]: CODEX_SHORTCUT` in `RUNTIME_TEMPLATE_SHORTCUTS`                                                                                     | `--template` accepts only the names in this table                                                                                                                   |
-| 3   | `src/handlers/project/shortcuts.ts:306`            | `codex: 5` in `FRAMEWORK_ORDER`                                                                                                                                         | The record must name every framework (tsc); it orders the template list                                                                                             |
-| 4   | `src/core/project/templates/runtime.ts:22, 609`    | import, and an early return of `codexRuntimeResolver(config, buildRuntimeSpec)` in `getRuntimeTemplateResolver`                                                         | Every runtime template resolves through this function. The early return follows the Bedrock Agent import's; `buildRuntimeSpec` is passed in, so nothing is exported |
-| 5   | `src/handlers/project/create/region.ts:11, 15`     | import, and `assertCodexRegion(input, region)` first in `validateCreateRegionSupport`                                                                                   | All create-time Region checks are here. It must come before the early return for non-China Regions                                                                  |
-| 6   | `src/handlers/project/create/index.ts:48, 215-216` | import, and `codexNextSteps(...) ??` in front of the default next steps: the codex template prints its own, every other template the default                            | Where create prints what to do next. The default starts with `agentcore dev`, which needs Codex installed locally, and its invoke needs `--runtime`                 |
-| 7   | `src/core/project/templates/project.ts:24, 111`    | import, and `await addCodexCdkFiles(...)` before `createProjectTree` returns                                                                                            | Where the new project's file tree, its CDK app included, is put together before it is written                                                                       |
-| 8   | `src/core/project/backends/cdk.ts:23, 402-406`     | import, and one `stageCodexCodeZip(...)` call (5 lines as formatted) after the box staging                                                                              | The binary must be in the code folder before synth zips it; box stages its binary at the same point                                                                 |
-| 9   | `src/handlers/project/index.ts:31, 93`             | import, and `createCodexViewHandler(core, io)` in the project command list                                                                                              | Where the project commands are registered                                                                                                                           |
-| 10  | `src/handlers/project/index.ts:32, 86`             | import, and `createUndeployHandler(core, io)` in the project command list, after deploy                                                                                 | Same: `agentcore undeploy` is a project command                                                                                                                     |
-| 11  | `src/core/project/manager.tsx:100, 2103, 2138`     | import, and `assertCodexDeployRegion(...)` beside each `assertRuntimeV2RegionSupported` in `deploy`: before the default target is created, and once the target is known | Every deploy path comes through `ProjectManager.deploy`. The first call stops before STS and `aws-targets.json`; undeploy deploys an emptied project, which passes  |
+| #   | File:line                                           | Change                                                                                                                                                                       | Why it has to be there                                                                                                                                              |
+| --- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `src/handlers/project/types.ts:93`                  | `"codex"` added to the `framework` enum                                                                                                                                      | The CLI picks a template's resolver by framework; the schema refuses any other value                                                                                |
+| 2   | `src/handlers/project/shortcuts.ts:19, 269`         | import, and `[CODEX_TEMPLATE_NAME]: CODEX_SHORTCUT` in `RUNTIME_TEMPLATE_SHORTCUTS`                                                                                          | `--template` accepts only the names in this table                                                                                                                   |
+| 3   | `src/handlers/project/shortcuts.ts:306`             | `codex: 5` in `FRAMEWORK_ORDER`                                                                                                                                              | The record must name every framework (tsc); it orders the template list                                                                                             |
+| 4   | `src/core/project/templates/runtime.ts:22, 609-610` | import, and an early return of `thirdPartyRuntimeResolver(framework, config, buildRuntimeSpec)` in `getRuntimeTemplateResolver`                                              | Every runtime template resolves through this function. The early return follows the Bedrock Agent import's; `buildRuntimeSpec` is passed in, so nothing is exported |
+| 5   | `src/handlers/project/create/region.ts:11, 15`      | import, and `assertThirdPartyRegion(input, region)` first in `validateCreateRegionSupport`                                                                                   | All create-time Region checks are here. It must come before the early return for non-China Regions                                                                  |
+| 6   | `src/handlers/project/create/index.ts:48, 215-216`  | import, and `thirdPartyNextSteps(...) ??` in front of the default next steps: the codex template prints its own, every other template the default                            | Where create prints what to do next. The default starts with `agentcore dev`, which needs Codex installed locally, and its invoke needs `--runtime`                 |
+| 7   | `src/core/project/templates/project.ts:24, 111`     | import, and `await addThirdPartyCdkFiles(...)` before `createProjectTree` returns                                                                                            | Where the new project's file tree, its CDK app included, is put together before it is written                                                                       |
+| 8   | `src/core/project/backends/cdk.ts:23, 402-406`      | import, and one `stageThirdPartyCodeZip(...)` call (5 lines as formatted) after the box staging                                                                              | The binary must be in the code folder before synth zips it; box stages its binary at the same point                                                                 |
+| 9   | `src/handlers/project/index.ts:31, 92`              | import, and `createThirdPartyViewHandler(core, io)` in the project command list                                                                                              | Where the project commands are registered                                                                                                                           |
+| 10  | `src/handlers/project/index.ts:31, 85`              | import, and `createUndeployHandler(core, io)` in the project command list, after deploy                                                                                      | Same: `agentcore undeploy` is a project command                                                                                                                     |
+| 11  | `src/core/project/manager.tsx:100, 2103, 2138`      | import, and `assertThirdPartyDeployRegion(...)` beside each `assertRuntimeV2RegionSupported` in `deploy`: before the default target is created, and once the target is known | Every deploy path comes through `ProjectManager.deploy`. The first call stops before STS and `aws-targets.json`; undeploy deploys an emptied project, which passes  |
 
 Existing tests changed because the lists they pin grew: `src/handlers/project/shortcuts.test.ts:28`
 (the template order) and `:124-127` (templates that tag their runtime), and
@@ -139,33 +139,53 @@ imported from, for `publishInstall`, which it already exports.
 
 ## Files in this folder
 
-| File                                   | What it does                                                                                               |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `template.ts`                          | Template name, the `Codex` tag, the asset folders, the template table entry, `isCodexRuntime`              |
-| `region.ts`                            | The Regions with Bedrock Mantle; `assertCodexRegion` for create, `assertCodexDeployRegion` for deploy      |
-| `resolver.ts`                          | Writes the runtime spec and copies `templates/codex/agent/`; refuses an `executionRoleArn` and platform V1 |
-| `createNote.ts`                        | The next steps and the config note create prints for this template                                         |
-| `cdkFiles.ts`                          | Adds `templates/codex/cdk/` to a new project's CDK app; the three lines the stack copy adds                |
-| `release.json`                         | The pinned Codex package: tag, asset, SHA-256, and the files kept from it                                  |
-| `release.ts`                           | Downloads the package with curl, checks its SHA-256, keeps the listed files with their modes, caches them  |
-| `stage.ts`                             | Rewrites `<codeLocation>/.codex-dist/` with the cached files for every Codex runtime                       |
-| `view.ts`                              | `agentcore view config` and `agentcore view outputs`                                                       |
-| `select.ts`                            | Which runtime the view shows: in a project, or across the projects below the folder (the scan)             |
-| `undeploy.ts`                          | `agentcore undeploy`: which projects, the preview, the question, each project's undeploy, the summary      |
-| `*.test.ts`, `release-test-support.ts` | Unit tests (`bun test src/thirdPartyAgents/codex`); the fake package they use                              |
+Since the shared code moved out (phase 1 of adding a second agent), this folder holds only what is
+Codex's own; everything every third-party agent shares is in `../common/`, and `../agents.ts` lists
+the agents. The other files here re-export the common code under their Codex names, so imports and
+tests stay as they were.
 
-Copied into projects (`src/assets/templates/codex/`):
+| File                                                                                         | What it does                                                                                                |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `profile.ts`                                                                                 | `CODEX_AGENT`, the profile `../agents.ts` registers; `CODEX_CONFIG_FIELD_EFFECTS` (`view config`)           |
+| `template.ts`                                                                                | Template name, the `Codex` tag, the asset folder, `.codex-dist`, the template table entry, `isCodexRuntime` |
+| `createNote.ts`                                                                              | The next steps and the config note create prints for this template                                          |
+| `release.json`                                                                               | The pinned Codex package: tag, asset, SHA-256, and the files kept from it                                   |
+| `release.ts`                                                                                 | Downloads the package with curl, checks its SHA-256, keeps the listed files with their modes, caches them   |
+| `region.ts`, `resolver.ts`, `stage.ts`, `cdkFiles.ts`, `view.ts`, `select.ts`, `undeploy.ts` | Codex names for the code in `../common/`                                                                    |
+| `*.test.ts`, `release-test-support.ts`                                                       | Unit tests (`bun test src/thirdPartyAgents`); the fake package they use                                     |
+| `projectGolden.test.ts`, `__fixtures__/agent-codex-project.golden.json`                      | Every file `create --template agent-codex` writes, by sha256, recorded before the refactor                  |
 
-| File                                      | What it does                                                                                   |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `agent/main.py`                           | The server the runtime runs; see its docstring                                                 |
-| `agent/sync.py`                           | Workspace to S3 mount, writing only changes                                                    |
-| `agent/agent-config.json`                 | The config, with its defaults                                                                  |
-| `agent/AGENTS.md`                         | The default system prompt                                                                      |
-| `agent/pyproject.toml`, `agent/README.md` | The agent's dependencies; the user's guide to the folder                                       |
-| `cdk/cdk-stack.ts`                        | The default `src/assets/cdk/lib/cdk-stack.ts` plus three lines (checked by `cdkFiles.test.ts`) |
-| `cdk/agent-resources.ts`                  | Bucket, role, mount, lifetimes, outputs                                                        |
-| `cdk/ids.ts`                              | `idFor`: a construct ID per runtime name, never the same for two names (`ids.test.ts`)         |
+In `../common/` (shared by every third-party agent):
+
+| File          | What it does                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent.ts`    | The `ThirdPartyAgent` profile type; `agent-config.json`, the created-at tag, the shared asset folders                                      |
+| `region.ts`   | The Regions with Bedrock Mantle; the create and deploy checks                                                                              |
+| `resolver.ts` | Writes the runtime spec, copies the agent's folder and `templates/thirdparty-shared/agent/`; refuses an `executionRoleArn` and platform V1 |
+| `cdkFiles.ts` | Adds `templates/thirdparty-shared/cdk/` to a new project's CDK app; the three lines the stack copy adds                                    |
+| `stage.ts`    | Rewrites `<codeLocation>/<distDir>/` with an agent's cached package for each of its runtimes                                               |
+| `view.ts`     | `agentcore view config` and `agentcore view outputs`                                                                                       |
+| `select.ts`   | Which runtime the view shows: in a project, or across the projects below the folder (the scan)                                             |
+| `undeploy.ts` | `agentcore undeploy`: which projects, the preview, the question, each project's undeploy, the summary                                      |
+
+`../index.ts` is what the hooks call (`thirdPartyRuntimeResolver`, `assertThirdPartyRegion`,
+`assertThirdPartyDeployRegion`, `thirdPartyNextSteps`, `addThirdPartyCdkFiles`, `stageThirdPartyCodeZip`,
+`createThirdPartyViewHandler`, `createUndeployHandler`).
+
+Copied into projects: `src/assets/templates/codex/agent/` (Codex's own) and
+`src/assets/templates/thirdparty-shared/` (every agent's). The shared folder is ours, not upstream's
+`templates/shared/`.
+
+| File                                                  | What it does                                                                                   |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `codex/agent/main.py`                                 | The server the runtime runs; see its docstring                                                 |
+| `codex/agent/agent-config.json`                       | The config, with its defaults                                                                  |
+| `codex/agent/AGENTS.md`                               | The default system prompt                                                                      |
+| `codex/agent/pyproject.toml`, `codex/agent/README.md` | The agent's dependencies; the user's guide to the folder                                       |
+| `thirdparty-shared/agent/sync.py`                     | Workspace to S3 mount, writing only changes                                                    |
+| `thirdparty-shared/cdk/cdk-stack.ts`                  | The default `src/assets/cdk/lib/cdk-stack.ts` plus three lines (checked by `cdkFiles.test.ts`) |
+| `thirdparty-shared/cdk/agent-resources.ts`            | Bucket, role, mount, lifetimes, outputs                                                        |
+| `thirdparty-shared/cdk/ids.ts`                        | `idFor`: a construct ID per runtime name, never the same for two names (`ids.test.ts`)         |
 
 ## Tests
 

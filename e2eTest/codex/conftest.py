@@ -3,5 +3,8 @@
 import sys
 from pathlib import Path
 
-AGENT_DIR = Path(__file__).resolve().parents[2] / "src" / "assets" / "templates" / "codex" / "agent"
+TEMPLATES = Path(__file__).resolve().parents[2] / "src" / "assets" / "templates"
+AGENT_DIR = TEMPLATES / "codex" / "agent"
+# sync.py is shared by every agent and copied beside main.py; main.py imports it from there.
+sys.path.insert(0, str(TEMPLATES / "thirdparty-shared" / "agent"))
 sys.path.insert(0, str(AGENT_DIR))

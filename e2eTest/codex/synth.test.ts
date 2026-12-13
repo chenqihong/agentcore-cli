@@ -10,7 +10,7 @@ import { CliRunner, parseResult } from "../helpers/run";
 /**
  * The codex project CDK, synthesized and never deployed: `agentcore create --template agent-codex`
  * then `agentcore build`, and checks on the CloudFormation template. It covers what
- * src/assets/templates/codex/cdk/agent-resources.ts relies on inside @aws/agentcore-cdk: that a
+ * src/assets/templates/thirdparty-shared/cdk/agent-resources.ts relies on inside @aws/agentcore-cdk: that a
  * runtime given an executionRoleArn gets no role or policy of the library's, that the spec edits
  * (role, S3 mount, lifetimes) reach the template, and that runtime.runtimeName is the name the log
  * group starts with. Run it after every change to the codex CDK files or to the @aws/agentcore-cdk

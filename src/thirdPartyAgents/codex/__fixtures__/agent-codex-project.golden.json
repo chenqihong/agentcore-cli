@@ -1,0 +1,21 @@
+{
+  ".gitignore": "0facc5f73c3f627fb220678403708e39ff3219b8fda36d5036d9dab85aadb8e2",
+  "agentcore/.env.local": "ac31faa2c556913044a54cc20350501b22da29c03966b54f6271c98ee738d361",
+  "agentcore/agentcore.json": "d8fabacaa049d8463999795d86d0f6df9263a76640a8fdccfd84e87bc3895e19",
+  "agentcore/aws-targets.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+  "agentcore/cdk/.gitignore": "0ac3f638bdf7011b014fbb0465d042250f1c0925687f5c1a937d319c27c99a25",
+  "agentcore/cdk/README.md": "e560b877eb472e583f2fc1776e659ecc68abdd6564969748b79350b8ee9b09ca",
+  "agentcore/cdk/bin/cdk.ts": "0432c9e9d5561a79e8225a691f76852fd36bd03fc9788b437368da65219e6c45",
+  "agentcore/cdk/cdk.json": "1029a341303ddcaae23a2caf5e7a39d164f326d159ed9404bdd50fe4e26a2d7e",
+  "agentcore/cdk/lib/agent-resources.ts": "cd77c09f4ae40dc509d5e113b7685bf27ab74dee7b5cacfeb8c9a90b54f1ed3f",
+  "agentcore/cdk/lib/cdk-stack.ts": "187839d1ff5064fc9f59eeb78cfede337d2e4fec6761f4d761e4ff3c24254895",
+  "agentcore/cdk/lib/ids.ts": "fe3f2d2886315ee59b23dc478d54c41aa536610d8b8d6d535b31454e0f2e205d",
+  "agentcore/cdk/package.json": "bec57dff2c3535900af23b18f60ece64cfda24a9dc9723d8a61ef1783a5309ef",
+  "agentcore/cdk/tsconfig.json": "82682cb3edffc2bad2d9b4749aad6d9a8dd0192076a59a9f608a9cee2a41355f",
+  "app/agent/AGENTS.md": "8272006e898767f8a9c37c745cd02cc8e0b6833bb235731b3349177e8f8c2725",
+  "app/agent/README.md": "9ac938f96e124eef7fcb9dc935b8cebd9c9e4833be7bfcedfd6506572b5511dc",
+  "app/agent/agent-config.json": "04431edc9781db80c088771de15bc18a36400fe893045c5260f073e0aebab2c3",
+  "app/agent/main.py": "fa50e38e7456e0f41e1a366cd1702561af62baa04229dc1247d588077e1e711b",
+  "app/agent/pyproject.toml": "21e17b240e184a8f68963d35af61a84c2a5fb304c50493d9e857f146772c70d4",
+  "app/agent/sync.py": "086f6481fce89e3b8893f0a9393f7216921d324eebfc28ef97efe53d801d1543"
+}

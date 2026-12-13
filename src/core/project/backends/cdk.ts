@@ -20,7 +20,7 @@ import type {
   WorkloadKey,
 } from "../../../handlers/project/types";
 import { stageBoxCodeZip } from "./boxCodeZip";
-import { stageCodexCodeZip } from "../../../thirdPartyAgents/codex/stage";
+import { stageThirdPartyCodeZip } from "../../../thirdPartyAgents";
 import { awsCliWarnings, stageBoxContainers } from "./boxContainer";
 import { boxLocalProfileFile, otelOn, runtimeRunsInBox } from "../templates/boxProfile";
 import { agentStartsUnderOtel } from "../runtimeProfile/rules/additions";
@@ -399,7 +399,7 @@ export class CdkBackend implements ProjectBackend {
         });
       await stageBoxCodeZip(project, input.boxNetworks, box);
       await stageBoxContainers(project, input.boxNetworks);
-      await stageCodexCodeZip(project, {
+      await stageThirdPartyCodeZip(project, {
         env: this.processEnv,
         runner: this.runner,
         onDownload: (message) => emit({ type: "step", message }),

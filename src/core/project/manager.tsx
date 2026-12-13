@@ -97,7 +97,7 @@ import {
 } from "./templates/boxProfile";
 import { defaultLogTargetNotice } from "./runtimeProfile/rules/additions";
 import { assertRuntimeV2RegionSupported, validateBoxRuntimes } from "./boxValidation";
-import { assertCodexDeployRegion } from "../../thirdPartyAgents/codex/region";
+import { assertThirdPartyDeployRegion } from "../../thirdPartyAgents";
 import { BOX_INSTALL_HINT, BOX_RELEASE } from "./backends/boxRelease";
 import { getRuntimeTemplateResolver } from "./templates/runtime";
 import {
@@ -2100,7 +2100,7 @@ export class FsProjectManager implements ProjectManager {
         { name: DEFAULT_TARGET_NAME, region: input.region },
         { provisioning: true, otherTargets: targets.length > 0 },
       );
-      assertCodexDeployRegion(
+      assertThirdPartyDeployRegion(
         project.spec,
         { name: DEFAULT_TARGET_NAME, region: input.region },
         { provisioning: true },
@@ -2135,7 +2135,7 @@ export class FsProjectManager implements ProjectManager {
 
     // Box runs only on AgentCore Runtime V2, so stop before the sync rewrites agentcore.json.
     assertRuntimeV2RegionSupported(project.spec, target);
-    assertCodexDeployRegion(project.spec, target);
+    assertThirdPartyDeployRegion(project.spec, target);
 
     // Synth reads agentcore.json, so it is brought up to date with the code
     // first; only once the target is known, so a bad --target rewrites nothing.

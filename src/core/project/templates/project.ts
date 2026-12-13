@@ -21,7 +21,7 @@ import { TEMPLATE_TAG_KEY } from "../../../projectSchemas/tags";
 import { BOX_PLATFORM_VERSION, DEFAULT_MODEL_IDS } from "../../../projectSchemas/runtime";
 import type { SpecEntries, Template, TemplateRenderer } from "./types";
 import type { EnvLocalEntry } from "../../../handlers/project/types";
-import { addCodexCdkFiles } from "../../../thirdPartyAgents/codex/cdkFiles";
+import { addThirdPartyCdkFiles } from "../../../thirdPartyAgents";
 
 type CreateProjectConfig = {
   assetSource: AssetSource;
@@ -108,7 +108,7 @@ export async function createProjectTree(
     ),
   ]);
 
-  await addCodexCdkFiles(tree, config.assetSource, options?.runtime);
+  await addThirdPartyCdkFiles(tree, config.assetSource, options?.runtime);
   return { tree, envEntries };
 }
 

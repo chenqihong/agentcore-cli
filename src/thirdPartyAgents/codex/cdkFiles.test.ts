@@ -13,7 +13,7 @@ import { APPLICATION_LINE_START, CODEX_CDK_STACK_ADDED_LINES } from "./cdkFiles"
 
 const ASSETS = join(import.meta.dir, "..", "..", "assets");
 const DEFAULT_STACK = join(ASSETS, "cdk", "lib", "cdk-stack.ts");
-const CODEX_STACK = join(ASSETS, "templates", "codex", "cdk", "cdk-stack.ts");
+const CODEX_STACK = join(ASSETS, "templates", "thirdparty-shared", "cdk", "cdk-stack.ts");
 
 /**
  * Checks that `copy` is `original` plus exactly the three added lines, in their places. Returns the
@@ -53,7 +53,7 @@ export function compareStackCopy(original: string, copy: string): string[] {
           `  default: ${JSON.stringify(originalLines[index])}\n` +
           `  copy:    ${JSON.stringify(rest[index])}\n` +
           "upstream changed src/assets/cdk/lib/cdk-stack.ts: make the same change in " +
-          "src/assets/templates/codex/cdk/cdk-stack.ts",
+          "src/assets/templates/thirdparty-shared/cdk/cdk-stack.ts",
       );
       break;
     }
@@ -126,10 +126,13 @@ describe("a created codex project's CDK", () => {
     const lib = await create("agent-codex");
     expect(readFileSync(join(lib, "cdk-stack.ts"), "utf8")).toBe(readFileSync(CODEX_STACK, "utf8"));
     expect(readFileSync(join(lib, "agent-resources.ts"), "utf8")).toBe(
-      readFileSync(join(ASSETS, "templates", "codex", "cdk", "agent-resources.ts"), "utf8"),
+      readFileSync(
+        join(ASSETS, "templates", "thirdparty-shared", "cdk", "agent-resources.ts"),
+        "utf8",
+      ),
     );
     expect(readFileSync(join(lib, "ids.ts"), "utf8")).toBe(
-      readFileSync(join(ASSETS, "templates", "codex", "cdk", "ids.ts"), "utf8"),
+      readFileSync(join(ASSETS, "templates", "thirdparty-shared", "cdk", "ids.ts"), "utf8"),
     );
   });
 
