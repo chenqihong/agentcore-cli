@@ -124,7 +124,7 @@ describe("agentcore view outputs", () => {
     const { project } = await create("agent-codex");
     const view = outputsView(project, undefined, deployed, description);
     expect(view.results.location).toBe("s3://proj-results-bucket/sessions/<session-id>/");
-    expect(view.results.keptWhenProjectIsDeleted).toBe(true);
+    expect(view.results.keptWhenStackIsDeleted).toBe(true);
     expect(view.progress.logGroup).toBe(
       "/aws/bedrock-agentcore/runtimes/Proj_default_agent-AbCdEf1234-DEFAULT",
     );
@@ -135,6 +135,11 @@ describe("agentcore view outputs", () => {
 
     const text = renderOutputsView(view);
     expect(text).toContain("Runtime 'agent' (codex) on target 'default' (us-west-2)");
+    // retainOnDelete is only the stack's removal policy; undeploy deletes the bucket anyway.
+    expect(text).toContain(
+      "  results.retainOnDelete true: deleting the stack another way keeps the bucket; agentcore undeploy deletes it unless --keep-results",
+    );
+    expect(text).not.toContain("kept when the project is deleted");
     expect(text).toContain("aws s3 ls s3://proj-results-bucket/sessions/");
     expect(text).toContain("empty folders do not appear in S3");
     // Text shows the role name only; the ARN (with the account ID) stays in --json.
@@ -178,8 +183,11 @@ describe("agentcore view outputs", () => {
     );
     const view = outputsView(project, undefined, deployed, description);
     expect(view.results.enabled).toBe(false);
-    expect(view.results.keptWhenProjectIsDeleted).toBe(false);
+    expect(view.results.keptWhenStackIsDeleted).toBe(false);
     expect(renderOutputsView(view)).toContain("not synced (results.sync is false)");
+    expect(renderOutputsView(view)).toContain(
+      "  results.retainOnDelete false: the bucket is deleted with the stack (only when empty); agentcore undeploy empties and deletes it, and refuses --keep-results",
+    );
   });
 
   test("the config view and the outputs view agree on the runtime", async () => {

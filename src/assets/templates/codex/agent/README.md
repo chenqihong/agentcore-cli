@@ -17,10 +17,11 @@ Mantle, signed with the Runtime's execution role.
 
 ## Changing the configuration
 
-Edit `agent-config.json`. `agentcore dev` uses the new values on the next invoke; the deployed
-Runtime uses them after `agentcore deploy`. The model, the session timeouts, and the results
-settings also change the deployment (the execution role allows only the configured model), so they
-take effect only through `agentcore deploy`.
+Edit `agent-config.json`. `agentcore dev` uses `model`, `reasoningEffort`, `systemPromptFile`,
+`results.sync` and `results.includeGit` on the next invoke; `session` and `results.retainOnDelete`
+do not apply to it. The deployed Runtime uses every setting only after `agentcore deploy`, because
+this file is packaged with the agent; a new `model` also updates the execution role, which allows
+only the configured model. `agentcore view config` lists this setting by setting.
 
 `webSearch` must stay `"disabled"`: Codex's web search runs on the model service, outside the
 microVM, and the server and the deployment both refuse any other value.
@@ -33,7 +34,20 @@ microVM, and the server and the deployment both refuse any other value.
 | Sandbox | `sandbox.cloud`, `danger-full-access` by default: the microVM is the isolation boundary | `sandbox.local`, `workspace-write`. The server never runs `danger-full-access` on your machine, whatever the config says. |
 | Credentials | the Runtime's execution role | your AWS credentials (`AWS_PROFILE`), which need `bedrock-mantle:CreateInference` |
 | Workspace | `/tmp/workspace/<session-id>` in the microVM | `.agentcore-dev/workspace/<session-id>` in the project |
-| Results | synced to `s3://<bucket>/sessions/<session-id>/` | synced to `.agentcore-dev/results/<session-id>/` |
+| Results | synced to `s3://<bucket>/sessions/<session-id>/` | synced to `.agentcore-dev/results/<session-id>/` (`default/` when the session ID is not 1 to 128 letters, digits, `.`, `_` or `-` starting with a letter or digit) |
+
+## Running locally with `agentcore dev`
+
+- The server uses the AWS credentials and Region of the terminal that starts it. Set them first:
+  `export AWS_PROFILE=<profile> AWS_REGION=<region>`. Without `AWS_PROFILE` it uses your default
+  identity, and Mantle can refuse it with 403. Without `AWS_REGION` it uses your profile's Region,
+  or `us-east-1`.
+- Stop the server with Ctrl-C. Closing the terminal does not stop it, and it keeps its port. Check
+  the port with `lsof -nP -iTCP:8080 -sTCP:LISTEN`.
+- When 8080 is taken, `agentcore dev` prints `Port 8080 is in use; using 8081.` and listens on
+  8081, but `agentcore invoke --local` still calls 8080, which may be an old server. Either invoke
+  with `agentcore invoke --local --port 8081 ...`, or stop the old server and start `agentcore dev`
+  again.
 
 ## Where things are
 
@@ -47,7 +61,10 @@ ID; `--json` has the full ARNs. `agentcore view config` works the same way.
   invoke, `.git` included. Empty folders do not appear in S3.
 - Progress: the events `agentcore invoke` streams back, and the Runtime's logs (`agentcore logs runtime`).
 - Did it run: the last event, `{"type": "result"}`. `run_ok` is true when Codex ran without errors: exit code 0, no timeout, and no error event (`error_events`). It does not say the task was done: Codex can try, fail, and answer that it could not; read `final_message` for that. `failed_tool_calls` and the first `errors` are there as hints: a command that fails and is then fixed is normal.
-- The bucket is kept when the project is deleted unless `results.retainOnDelete` is `false`.
+- The results bucket: `results.retainOnDelete` is only what CloudFormation does with it when the
+  stack is deleted (`true`: keep it; `false`: delete it, which works only when it is empty).
+  `agentcore undeploy` empties and deletes it either way, unless `--keep-results`, which needs
+  `results.retainOnDelete` to be `true`.
 - To delete the agent's cloud resources (stack, results bucket, log groups) and keep this folder: `agentcore undeploy` (it previews and asks first; `--keep-results` keeps the bucket). Run in the folder above several agent projects, it deletes all of them: use `--name` or `--arn` for one.
 
 ## Sessions stop when idle

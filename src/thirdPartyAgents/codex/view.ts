@@ -240,7 +240,7 @@ export function outputsView(
       location: bucket ? `s3://${bucket}/sessions/<session-id>/` : undefined,
       bucket,
       includesGit: results.includeGit !== false,
-      keptWhenProjectIsDeleted: results.retainOnDelete !== false,
+      keptWhenStackIsDeleted: results.retainOnDelete !== false,
       sessions:
         sessions && bucket && !("error" in sessions)
           ? {
@@ -289,6 +289,17 @@ export function roleNameOf(arn: string): string {
   return arn.slice(arn.lastIndexOf("/") + 1);
 }
 
+/**
+ * What happens to the results bucket. results.retainOnDelete is only the bucket's removal policy
+ * when CloudFormation deletes the stack (templates/codex/cdk/agent-resources.ts); agentcore
+ * undeploy deletes the bucket either way, unless --keep-results (undeploy.ts).
+ */
+export function bucketWhenDeleted(keptWhenStackIsDeleted: boolean): string {
+  return keptWhenStackIsDeleted
+    ? "results.retainOnDelete true: deleting the stack another way keeps the bucket; agentcore undeploy deletes it unless --keep-results"
+    : "results.retainOnDelete false: the bucket is deleted with the stack (only when empty); agentcore undeploy empties and deletes it, and refuses --keep-results";
+}
+
 export function renderOutputsView(view: ReturnType<typeof outputsView>): string {
   const lines = [
     view.deployed
@@ -303,7 +314,8 @@ export function renderOutputsView(view: ReturnType<typeof outputsView>): string 
     ...(view.results.bucket
       ? [`  list the sessions: aws s3 ls s3://${view.results.bucket}/sessions/`]
       : []),
-    `  .git included: ${view.results.includesGit ? "yes" : "no"}; kept when the project is deleted: ${view.results.keptWhenProjectIsDeleted ? "yes" : "no"} (results.retainOnDelete)`,
+    `  .git included: ${view.results.includesGit ? "yes" : "no"}`,
+    `  ${bucketWhenDeleted(view.results.keptWhenStackIsDeleted)}`,
     `  local: ${view.results.local}`,
     "",
     "Progress",
