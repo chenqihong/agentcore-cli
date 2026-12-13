@@ -72,6 +72,10 @@ describe("agentcore view config", () => {
     expect(out).toMatch(
       /model\s+next invoke under agentcore dev; the deployed Runtime and its execution role/,
     );
+    // The config is packaged with the agent: the deployed Runtime sees no edit before a deploy.
+    expect(out).toMatch(
+      /results\s+sync, includeGit: agentcore dev uses them at the next invoke; the deployed Runtime after agentcore deploy\. retainOnDelete: after agentcore deploy\./,
+    );
   });
 
   test("shows an edit at once, with nothing to deploy", async () => {

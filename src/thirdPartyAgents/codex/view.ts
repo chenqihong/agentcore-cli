@@ -50,7 +50,7 @@ export const CONFIG_FIELD_EFFECTS: Record<string, string> = {
   webSearch: 'must stay "disabled" (checked by the server and by the deployment)',
   session: "the deployed Runtime after agentcore deploy (idle timeout and maximum lifetime)",
   results:
-    "sync and includeGit: next invoke; retainOnDelete: the results bucket, after agentcore deploy",
+    "sync, includeGit: agentcore dev uses them at the next invoke; the deployed Runtime after agentcore deploy. retainOnDelete: after agentcore deploy.",
 };
 
 export function readAgentConfig(project: Pick<Project, "rootPath">, runtime: AgentRuntime) {
