@@ -28,7 +28,10 @@ import { createExportProjectResourceHandler } from "./export";
 import { createProjectInvokeHandler } from "./invoke";
 import { createProjectLogsHandler } from "./logs";
 import { createProjectTracesHandler } from "./traces";
-import { createThirdPartyViewHandler, createUndeployHandler } from "../../thirdPartyAgents";
+import {
+  createThirdPartyViewHandler,
+  createUndeployHandler,
+} from "../../thirdPartyAgents/handlers";
 import { executeV0Deploy, type V0DeployRunner } from "../../core/project/legacy/deploy";
 
 export type ProjectHandlerOptions = {

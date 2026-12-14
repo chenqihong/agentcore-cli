@@ -115,7 +115,7 @@ agentcore view config | agentcore view outputs
 
 ## Hook points in the existing code
 
-Each one only imports and calls `src/thirdPartyAgents/index.ts`, which serves every registered agent. Line numbers are on branch `codex-codezip`, based on
+Each one only imports and calls `src/thirdPartyAgents/index.ts`, or for hooks 9 and 10 (the two commands) `src/thirdPartyAgents/handlers.ts`; both serve every registered agent. Line numbers are on branch `codex-codezip`, based on
 upstream `v1.x` `efe9c22` (v1.7.0).
 
 | #   | File:line                                           | Change                                                                                                                                                                       | Why it has to be there                                                                                                                                              |
@@ -128,16 +128,18 @@ upstream `v1.x` `efe9c22` (v1.7.0).
 | 6   | `src/handlers/project/create/index.ts:48, 215-216`  | import, and `thirdPartyNextSteps(...) ??` in front of the default next steps: the codex template prints its own, every other template the default                            | Where create prints what to do next. The default starts with `agentcore dev`, which needs Codex installed locally, and its invoke needs `--runtime`                 |
 | 7   | `src/core/project/templates/project.ts:24, 111`     | import, and `await addThirdPartyCdkFiles(...)` before `createProjectTree` returns                                                                                            | Where the new project's file tree, its CDK app included, is put together before it is written                                                                       |
 | 8   | `src/core/project/backends/cdk.ts:23, 402-406`      | import, and one `stageThirdPartyCodeZip(...)` call (5 lines as formatted) after the box staging                                                                              | The binary must be in the code folder before synth zips it; box stages its binary at the same point                                                                 |
-| 9   | `src/handlers/project/index.ts:31, 92`              | import, and `createThirdPartyViewHandler(core, io)` in the project command list                                                                                              | Where the project commands are registered                                                                                                                           |
-| 10  | `src/handlers/project/index.ts:31, 85`              | import, and `createUndeployHandler(core, io)` in the project command list, after deploy                                                                                      | Same: `agentcore undeploy` is a project command                                                                                                                     |
+| 9   | `src/handlers/project/index.ts:31, 92`              | import from `src/thirdPartyAgents/handlers.ts`, and `createThirdPartyViewHandler(core, io)` in the project command list                                                      | Where the project commands are registered                                                                                                                           |
+| 10  | `src/handlers/project/index.ts:31, 85`              | import from `src/thirdPartyAgents/handlers.ts`, and `createUndeployHandler(core, io)` in the project command list, after deploy                                              | Same: `agentcore undeploy` is a project command                                                                                                                     |
 | 11  | `src/core/project/manager.tsx:100, 2103, 2138`      | import, and `assertThirdPartyDeployRegion(...)` beside each `assertRuntimeV2RegionSupported` in `deploy`: before the default target is created, and once the target is known | Every deploy path comes through `ProjectManager.deploy`. The first call stops before STS and `aws-targets.json`; undeploy deploys an emptied project, which passes  |
 
 Existing tests changed because the lists they pin grew: `src/handlers/project/shortcuts.test.ts:28-29`
 (the template order, now with `agent-cc`) and `:125-127` (templates that tag their runtime, now with
 `ClaudeCode`), `src/handlers/project/create/create.screen.test.tsx:967` (the wizard walks at most 20
 templates down to `agent-typescript-strands`, not 10: `agent-cc` sorts before it), and
-`src/handlers/root.test.tsx:17, 21` (the Project commands in help order, now with `undeploy` and `view`). No other existing file changed. `src/core/project/backends/boxRelease.ts` is only
-imported from, for `publishInstall`, which it already exports.
+`src/handlers/root.test.tsx:17, 21` (the Project commands in help order, now with `undeploy` and `view`). `src/core/project/runtimeBuild.ts` (`isFile`) and `src/core/project/backends/boxRelease.ts`
+(`publishInstall`) now import those two from `src/io/installCache.ts` and export them as before, so
+the release.ts files can import them without importing `src/core/` (which would close a cycle back
+to `../agents.ts`). No other existing file changed.
 
 ## Files in this folder
 
@@ -171,8 +173,9 @@ In `../common/` (shared by every third-party agent):
 | `undeploy.ts` | `agentcore undeploy`: which projects, the preview, the question, each project's undeploy, the summary                                      |
 
 `../index.ts` is what the hooks call (`thirdPartyRuntimeResolver`, `assertThirdPartyRegion`,
-`assertThirdPartyDeployRegion`, `thirdPartyNextSteps`, `addThirdPartyCdkFiles`, `stageThirdPartyCodeZip`,
-`createThirdPartyViewHandler`, `createUndeployHandler`).
+`assertThirdPartyDeployRegion`, `thirdPartyNextSteps`, `addThirdPartyCdkFiles`, `stageThirdPartyCodeZip`);
+`../handlers.ts` holds the two commands (`createThirdPartyViewHandler`, `createUndeployHandler`), apart
+because they import the TUI and middleware, which import `src/core/`, and `src/core/` imports `../index.ts`.
 
 Copied into projects: `src/assets/templates/codex/agent/` (Codex's own) and
 `src/assets/templates/thirdparty-shared/` (every agent's). The shared folder is ours, not upstream's

@@ -1,7 +1,4 @@
 import { describe, expect, test } from "bun:test";
-// Loaded first, as every other test here does (createRootHandler): the modules then load in the
-// CLI's order. Loading the registry first hits an import cycle (see the report on the cycle).
-import "../../handlers";
 import { FsAssetSource, type AssetSource } from "../../core/project/source";
 import { FsTreeNode } from "../../core/project/templates/fsTree";
 // Through the registry, as the CLI reaches the profiles.

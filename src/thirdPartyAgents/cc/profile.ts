@@ -37,11 +37,7 @@ export const CC_AGENT: ThirdPartyAgent = {
   package: {
     distDir: CC_DIST,
     distGitignore: CC_DIST_GITIGNORE,
-    // A getter: read when staging, not at load, because release.ts imports reach back here
-    // (release.ts -> boxRelease -> ... -> the hooks -> ../agents.ts -> this file).
-    get release() {
-      return CC_RELEASE;
-    },
+    release: CC_RELEASE,
     files: () => [{ path: CC_ENTRYPOINT, executable: true }],
     // The Runtime's binary; agentcore dev runs the darwin-arm64 one (main.py).
     resolve: (env, options: { release: CcRelease }) =>

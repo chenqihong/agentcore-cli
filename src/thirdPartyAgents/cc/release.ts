@@ -14,8 +14,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { InvalidEnvironmentError } from "../../errors/errors";
 import { type ProcessRunner, runProcess } from "../../io/exec";
-import { isFile } from "../../core/project/runtimeBuild";
-import { publishInstall } from "../../core/project/backends/boxRelease";
+import { isFile, publishInstall } from "../../io/installCache";
 import pinned from "./release.json";
 
 /**

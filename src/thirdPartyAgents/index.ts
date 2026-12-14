@@ -1,6 +1,6 @@
 /**
- * What the hooks in the existing CLI code call (see the hook table in codex/README.md). Each works
- * for every agent registered in ./agents.ts.
+ * What the hooks in the existing CLI code call (see the hook table in codex/README.md), except the
+ * two commands, which are in ./handlers.ts. Each works for every agent registered in ./agents.ts.
  */
 import { agentForTemplate } from "./agents";
 
@@ -8,8 +8,6 @@ export { addThirdPartyCdkFiles } from "./common/cdkFiles";
 export { assertThirdPartyDeployRegion, assertThirdPartyRegion } from "./common/region";
 export { thirdPartyRuntimeResolver } from "./common/resolver";
 export { stageThirdPartyCodeZip } from "./common/stage";
-export { createUndeployHandler } from "./common/undeploy";
-export { createThirdPartyViewHandler } from "./common/view";
 
 /**
  * What `agentcore create` prints after `created project ...` for a third-party agent's template,

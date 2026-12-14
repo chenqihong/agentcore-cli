@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import semver from "semver";
 import { parse as parseToml, type TomlTableWithoutBigInt } from "smol-toml";
 import { ProjectStateError } from "../../errors";
+import { isFile } from "../../io/installCache";
 import {
   isContainerBuild,
   NodeRuntimeSchema,
@@ -15,6 +16,8 @@ import {
   keptBoxEntrypointWarning,
   syncKeepsBoxEntrypoint,
 } from "./boxValidation";
+
+export { isFile };
 
 /**
  * Re-derives a runtime's build settings (`build`, `dockerfile`, `runtimeVersion`,
@@ -464,14 +467,6 @@ function isWithin(root: string, path: string): boolean {
     relativePath.startsWith(`..${sep}`) ||
     isAbsolute(relativePath)
   );
-}
-
-export function isFile(path: string): boolean {
-  try {
-    return statSync(path).isFile();
-  } catch {
-    return false;
-  }
 }
 
 export function isDirectory(path: string): boolean {
