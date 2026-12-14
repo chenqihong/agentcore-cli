@@ -1,4 +1,5 @@
 import { ProjectStateError } from "../../errors/errors";
+import { AGENT_KINDS } from "../agents";
 import type { AssetSource } from "../../core/project/source";
 import { FsTreeNode } from "../../core/project/templates/fsTree";
 import type { ScaffoldRuntimeInput } from "../../handlers/project/types";
@@ -39,7 +40,7 @@ export async function addThirdPartyCdkFiles(
     ?.children.find((node) => node.name === "lib");
   if (!lib)
     throw new ProjectStateError(
-      "the project tree has no agentcore/cdk/lib to add the Codex CDK files to",
+      `the project tree has no agentcore/cdk/lib to add the ${AGENT_KINDS} CDK files to`,
     );
   const files = await FsTreeNode.fromAssetSource(
     { assetSource },

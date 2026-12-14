@@ -17,6 +17,7 @@ import { ScaffoldRuntimeInputSchema, type ModelProvider, type ScaffoldRuntimeInp
 import type { RuntimeTemplateProfile } from "./templateProfile";
 import { BMA_TEMPLATE_NAME, BMA_TEMPLATE_PROFILE } from "./bma";
 import { CODEX_SHORTCUT, CODEX_TEMPLATE_NAME } from "../../thirdPartyAgents/codex/template";
+import { CC_SHORTCUT, CC_TEMPLATE_NAME } from "../../thirdPartyAgents/cc/template";
 
 /** The default memory that templates ship with. */
 export function getDefaultMemorySpec(runtimeName: string): Memory {
@@ -267,6 +268,7 @@ export const RUNTIME_TEMPLATE_SHORTCUTS = {
     profile: BMA_TEMPLATE_PROFILE,
   },
   [CODEX_TEMPLATE_NAME]: CODEX_SHORTCUT,
+  [CC_TEMPLATE_NAME]: CC_SHORTCUT,
   "mcp-python-fastmcp": MCP_PYTHON_FASTMCP,
   "a2a-python-strands": A2A_PYTHON_STRANDS,
   "a2a-python-strands-box": {
@@ -304,6 +306,7 @@ const FRAMEWORK_ORDER: Record<ScaffoldRuntimeInput["framework"], number> = {
   bma: 3,
   none: 4,
   codex: 5,
+  cc: 6,
 };
 const BUILD_ORDER: Record<ScaffoldRuntimeInput["build"], number> = {
   CodeZip: 0,

@@ -1,12 +1,12 @@
 /**
- * Resources this project owns for each third-party agent runtime (Codex today), created in the
+ * Resources this project owns for each third-party agent runtime (Codex, cc), created in the
  * project's own stack so that `agentcore remove` + `agentcore deploy` deletes them with the runtime.
  *
- * Copied into agentcore/cdk/lib/ by `agentcore create --template agent-codex`, from
- * src/assets/templates/codex/cdk/ in the AgentCore CLI. cdk-stack.ts calls the two functions:
+ * Copied into agentcore/cdk/lib/ by `agentcore create --template agent-codex` (or agent-cc), from
+ * src/assets/templates/thirdparty-shared/cdk/ in the AgentCore CLI. cdk-stack.ts calls the two functions:
  * prepareThirdPartyAgents before AgentCoreApplication reads the spec, finishThirdPartyAgents after.
  *
- * For each runtime tagged agentcore:template=Codex, reading <codeLocation>/agent-config.json:
+ * For each runtime tagged agentcore:template=Codex or ClaudeCode, reading <codeLocation>/agent-config.json:
  * - a results bucket (Block Public Access, S3-managed encryption, TLS only), kept or deleted with
  *   the stack as results.retainOnDelete says, mounted at /mnt/results with one prefix per session;
  * - a least-privilege execution role: Bedrock Mantle inference for the configured model only, this
@@ -23,7 +23,7 @@ import { idFor } from './ids';
 
 const TEMPLATE_TAG_KEY = 'agentcore:template';
 /** agentcore:template tag value -> the `agent` its agent-config.json must name. */
-const AGENTS_BY_TAG: Record<string, string> = { Codex: 'codex' };
+const AGENTS_BY_TAG: Record<string, string> = { Codex: 'codex', ClaudeCode: 'cc' };
 const CONFIG_FILE = 'agent-config.json';
 export const RESULTS_MOUNT_PATH = '/mnt/results';
 export const RESULTS_SESSION_PREFIX = 'sessions';

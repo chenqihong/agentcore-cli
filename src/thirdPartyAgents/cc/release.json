@@ -1,0 +1,14 @@
+{
+  "version": "2.1.346",
+  "baseUrl": "https://downloads.claude.ai/claude-code-releases",
+  "platforms": {
+    "linux-arm64": {
+      "sha256": "da5e5a2b886c5d1322ceaeb7f187007f7fb43bed5420e570d8de7f136d2f9efb",
+      "size": 327739136
+    },
+    "darwin-arm64": {
+      "sha256": "65f4f3b6c732e4207d2aec33a56242f7d56174de531c76ac7ac5af402dc62136",
+      "size": 319535184
+    }
+  }
+}

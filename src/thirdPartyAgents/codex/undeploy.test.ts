@@ -459,7 +459,7 @@ describe("agentcore undeploy, run in a project", () => {
   test("refuses a project that is not a Codex project", async () => {
     const { parent, world } = await myAgents();
     await expect((await undeploy(world, join(parent, "plainAgent"))).run).rejects.toThrow(
-      "only undeploys Codex projects",
+      "only undeploys Codex or Claude Code projects",
     );
   });
 });

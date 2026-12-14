@@ -964,7 +964,7 @@ describe("project create wizard", () => {
     await r.press("down"); // code-based (config-based is the preselected default)
     await r.press("return");
     await waitForText(r.lastFrame, "choose a template");
-    for (let i = 0; i < 10 && !r.lastFrame()!.includes("● agent-typescript-strands"); i++) {
+    for (let i = 0; i < 20 && !r.lastFrame()!.includes("● agent-typescript-strands"); i++) {
       await r.press("down");
     }
     await waitForText(r.lastFrame, "● agent-typescript-strands");

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { AGENT_KINDS, THIRD_PARTY_AGENTS } from "../agents";
 import { join, relative } from "node:path";
 import z from "zod";
 import { DEFAULT_ENDPOINT_QUALIFIER, runtimeLogGroup } from "../../core/observability/index";
@@ -80,7 +81,7 @@ export function configView(
     name === undefined ? runtimes[0] : runtimes.find((candidate) => candidate.name === name);
   if (!runtime) {
     throw new ResourceNotFoundError(
-      `no Codex runtime ${name === undefined ? "" : `'${name}' `}in this project`,
+      `no ${AGENT_KINDS} runtime ${name === undefined ? "" : `'${name}' `}in this project`,
     );
   }
   const { path, config } = readAgentConfig(project, runtime);
@@ -250,7 +251,7 @@ export function outputsView(
     notes: [
       "Each invoke syncs the session's workspace to the results location when it ends, writing only what changed; empty folders do not appear in S3.",
       `A session idle for ${idle} seconds is stopped: its microVM, workspace and sync manifest are gone, the results in S3 stay. A later invoke with the same session ID starts with an empty workspace, and its result warns that the S3 folder mixes earlier and new files.`,
-      "run_ok says Codex ran without errors, not that the task was done: read final_message.",
+      `run_ok says ${THIRD_PARTY_AGENTS.find((known) => known.name === agent)?.displayName ?? AGENT_KINDS} ran without errors, not that the task was done: read final_message.`,
     ],
   };
 }
@@ -323,12 +324,12 @@ export function renderOutputsView(view: ReturnType<typeof outputsView>): string 
 
 const nameFlag = flag(
   "name",
-  "the Codex runtime in this project, or outside a project the Codex project",
+  `the ${AGENT_KINDS} runtime in this project, or outside a project the ${AGENT_KINDS} project`,
   z.string().optional(),
 );
 const arnFlag = flag(
   "arn",
-  "the Codex runtime to show, by its ARN or its runtime ID (the last part of the ARN, as the lists show it); instead of --name",
+  `the ${AGENT_KINDS} runtime to show, by its ARN or its runtime ID (the last part of the ARN, as the lists show it); instead of --name`,
   z.string().min(1).optional(),
 );
 const targetFlag = flag(
@@ -338,7 +339,7 @@ const targetFlag = flag(
 );
 const depthFlag = flag(
   "depth",
-  `outside a project, how many folder levels down to look for Codex projects (default ${DEFAULT_SCAN_DEPTH}, at most ${MAX_SCAN_DEPTH})`,
+  `outside a project, how many folder levels down to look for ${AGENT_KINDS} projects (default ${DEFAULT_SCAN_DEPTH}, at most ${MAX_SCAN_DEPTH})`,
   z.number().int().min(1).max(MAX_SCAN_DEPTH).optional(),
 );
 const viewFlags = [nameFlag, arnFlag, targetFlag, depthFlag];
@@ -517,7 +518,7 @@ export function createThirdPartyViewHandler(
   return (
     new Router(
       "view",
-      "show a Codex runtime's config, and where its results, progress and logs are",
+      `show a ${AGENT_KINDS} runtime's config, and where its results, progress and logs are`,
     )
       // Optional: outside a project, the view looks for the Codex projects below the folder.
       .use(withProject({ projectManager: core.projectManager, optional: true }))

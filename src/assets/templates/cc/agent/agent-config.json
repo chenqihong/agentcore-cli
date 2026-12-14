@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "agent": "cc",
+  "model": "anthropic.claude-haiku-4-5",
+  "systemPromptFile": "AGENTS.md",
+  "permissionMode": {
+    "cloud": "bypassPermissions",
+    "local": "acceptEdits"
+  },
+  "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep"],
+  "webSearch": "disabled",
+  "session": {
+    "idleTimeoutSeconds": 900,
+    "maxLifetimeSeconds": 28800
+  },
+  "results": {
+    "sync": true,
+    "includeGit": true,
+    "retainOnDelete": true
+  },
+  "_ccVersion": "cc 2.1.346, pinned by the AgentCore CLI (cc/release.json); not configurable here"
+}

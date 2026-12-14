@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { AGENT_KINDS, AGENT_TEMPLATE_COMMANDS } from "../agents";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import {
   DEPLOYED_STATE_RELATIVE_PATH,
@@ -142,7 +143,7 @@ export function chooseAgentRuntime(
     const runtime = runtimes.find((candidate) => candidate.name === options.name);
     if (runtime) return { kind: "one", runtime };
     throw new ResourceNotFoundError(
-      `no Codex runtime '${options.name}' in this project. Codex runtimes: ${runtimes.map((r) => r.name).join(", ") || "none"}.`,
+      `no ${AGENT_KINDS} runtime '${options.name}' in this project. ${AGENT_KINDS} runtimes: ${runtimes.map((r) => r.name).join(", ") || "none"}.`,
     );
   }
   if (options.arn !== undefined) {
@@ -156,13 +157,15 @@ export function chooseAgentRuntime(
       }
     }
     throw new ResourceNotFoundError(
-      `no Codex runtime of this project was deployed with ARN or runtime ID ${options.arn}. ` +
-        (known.length ? `Deployed Codex runtimes: ${known.join(", ")}.` : "None is deployed yet."),
+      `no ${AGENT_KINDS} runtime of this project was deployed with ARN or runtime ID ${options.arn}. ` +
+        (known.length
+          ? `Deployed ${AGENT_KINDS} runtimes: ${known.join(", ")}.`
+          : "None is deployed yet."),
     );
   }
   if (runtimes.length === 0) {
     throw new InputValidationError(
-      "this project has no Codex runtime: 'agentcore view' shows the config and outputs of projects made with 'agentcore create --template agent-codex'",
+      `this project has no ${AGENT_KINDS} runtime: 'agentcore view' shows the config and outputs of projects made with ${AGENT_TEMPLATE_COMMANDS}`,
     );
   }
   const here = runtimes.find((runtime) =>
@@ -226,7 +229,7 @@ export function renderAgentList(rows: AgentRow[], target: string, command: strin
       .join("  ")
       .trimEnd()}`;
   return [
-    `Codex runtimes in this project (${rows.length}), oldest first:`,
+    `${AGENT_KINDS} runtimes in this project (${rows.length}), oldest first:`,
     line(header),
     ...cells.map(line),
     "",
@@ -385,7 +388,7 @@ export function chooseAcrossProjects(options: {
       : "");
   if (rows.length === 0) {
     throw new ResourceNotFoundError(
-      `no Codex project found ${where}. Run this in a project made with 'agentcore create --template agent-codex', or in the folder above it.`,
+      `no ${AGENT_KINDS} project found ${where}. Run this in a project made with ${AGENT_TEMPLATE_COMMANDS}, or in the folder above it.`,
     );
   }
   const one = (row: ProjectRow, target?: string): ScanSelection => ({
@@ -404,7 +407,7 @@ export function chooseAcrossProjects(options: {
       }
     }
     throw new ResourceNotFoundError(
-      `no Codex project ${where} was deployed with ARN or runtime ID ${options.arn}. ` +
+      `no ${AGENT_KINDS} project ${where} was deployed with ARN or runtime ID ${options.arn}. ` +
         (known.length
           ? `Deployed: ${[...new Set(known)].join(", ")}.`
           : "None of them is deployed yet."),
@@ -416,11 +419,11 @@ export function chooseAcrossProjects(options: {
     if (matches.length === 1) return one(matches[0]!);
     if (matches.length === 0) {
       throw new ResourceNotFoundError(
-        `no Codex project '${options.name}' ${where}. Found: ${[...new Set(rows.map((row) => row.name))].join(", ")}.`,
+        `no ${AGENT_KINDS} project '${options.name}' ${where}. Found: ${[...new Set(rows.map((row) => row.name))].join(", ")}.`,
       );
     }
     throw new InputValidationError(
-      `several Codex projects are named '${options.name}': ${matches.map((row) => row.path).join(", ")}. Pass --arn, or cd into one of them.`,
+      `several ${AGENT_KINDS} projects are named '${options.name}': ${matches.map((row) => row.path).join(", ")}. Pass --arn, or cd into one of them.`,
     );
   }
   if (rows.length === 1) return one(rows[0]!);
@@ -449,7 +452,7 @@ export function renderProjectList(
       .join("  ")
       .trimEnd()}`;
   return [
-    `Codex projects under ${cwd} (${selection.rows.length}), oldest first:`,
+    `${AGENT_KINDS} projects under ${cwd} (${selection.rows.length}), oldest first:`,
     line(header),
     ...cells.map(line),
     ...(selection.scan.stopped

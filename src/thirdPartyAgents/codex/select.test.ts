@@ -261,7 +261,9 @@ describe("outside any project: the Codex projects below the folder", () => {
     await run(createArgs("mainAgent"), join(parent, "copies"));
     expect(() =>
       chooseAcrossProjects({ cwd: parent, target: "default", name: "mainAgent" }),
-    ).toThrow("several Codex projects are named 'mainAgent': mainAgent, copies/mainAgent");
+    ).toThrow(
+      "several Codex or Claude Code projects are named 'mainAgent': mainAgent, copies/mainAgent",
+    );
   });
 
   test("--name and --arn together: refused", async () => {
@@ -285,7 +287,7 @@ describe("outside any project: the Codex projects below the folder", () => {
     });
     rmSync(join(parent, "mainAgent"), { recursive: true });
     expect(() => chooseAcrossProjects({ cwd: parent, target: "default" })).toThrow(
-      `no Codex project found under ${parent}, 2 folder levels down`,
+      `no Codex or Claude Code project found under ${parent}, 2 folder levels down`,
     );
   });
 });
@@ -416,7 +418,9 @@ describe("in a project: its own Codex runtimes", () => {
         target: "default",
         lookup: arns,
       }),
-    ).toThrow("Deployed Codex runtimes: agent_default_agent-AbC, sub_b_default_agent-AbC.");
+    ).toThrow(
+      "Deployed Codex or Claude Code runtimes: agent_default_agent-AbC, sub_b_default_agent-AbC.",
+    );
     expect(() =>
       chooseAgentRuntime(project, {
         name: "agent",
@@ -488,7 +492,7 @@ describe("agentcore view, run in the folder that holds the projects", () => {
   test("view config lists the projects; --name shows one; inside a project shows it", async () => {
     const parent = await notDeployed();
     const list = (await run(["view", "config"], parent)).stdout();
-    expect(list).toContain("Codex projects under ");
+    expect(list).toContain("Codex or Claude Code projects under ");
     expect(list).toContain("(3), oldest first:");
     expect(list.indexOf("subAgent1")).toBeLessThan(list.indexOf("mainAgent"));
     expect(list).toContain("not deployed (target default)");

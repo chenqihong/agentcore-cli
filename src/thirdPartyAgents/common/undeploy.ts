@@ -1,4 +1,5 @@
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { AGENT_KINDS } from "../agents";
 import { createInterface } from "node:readline/promises";
 import { join, relative } from "node:path";
 import z from "zod";
@@ -490,7 +491,7 @@ export async function undeployRoots(input: {
   if (input.inProject) {
     if (agentRuntimes(input.inProject).length === 0) {
       throw new InputValidationError(
-        "this project has no Codex runtime: agentcore undeploy only undeploys Codex projects",
+        `this project has no ${AGENT_KINDS} runtime: agentcore undeploy only undeploys ${AGENT_KINDS} projects`,
       );
     }
     if (input.name !== undefined || input.arn !== undefined) {
@@ -750,23 +751,22 @@ export async function runUndeploy(input: {
 export function createUndeployHandler(core: Core, io: AppIO, options: UndeployHandlerOptions = {}) {
   return createHandler({
     name: "undeploy",
-    description:
-      "delete the cloud resources of Codex agent projects (this one, or every one below the folder); project folders stay",
+    description: `delete the cloud resources of ${AGENT_KINDS} agent projects (this one, or every one below the folder); project folders stay`,
     middlewares: [withProject({ projectManager: core.projectManager, optional: true })],
     flags: [
       flag(
         "name",
-        "only the Codex project of this name (from the folder above the projects)",
+        `only the ${AGENT_KINDS} project of this name (from the folder above the projects)`,
         z.string().optional(),
       ),
       flag(
         "arn",
-        "only the Codex project deployed with this runtime, by its ARN or its runtime ID (the last part of the ARN)",
+        `only the ${AGENT_KINDS} project deployed with this runtime, by its ARN or its runtime ID (the last part of the ARN)`,
         z.string().min(1).optional(),
       ),
       flag(
         "depth",
-        `outside a project, how many folder levels down to look for Codex projects (default ${DEFAULT_SCAN_DEPTH}, at most ${MAX_SCAN_DEPTH})`,
+        `outside a project, how many folder levels down to look for ${AGENT_KINDS} projects (default ${DEFAULT_SCAN_DEPTH}, at most ${MAX_SCAN_DEPTH})`,
         z.number().int().min(1).max(MAX_SCAN_DEPTH).optional(),
       ),
       flag("dry-run", "list what would be deleted, and delete nothing", z.boolean().default(false)),

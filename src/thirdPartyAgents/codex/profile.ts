@@ -38,7 +38,11 @@ export const CODEX_AGENT: ThirdPartyAgent = {
   package: {
     distDir: CODEX_DIST,
     distGitignore: CODEX_DIST_GITIGNORE,
-    release: CODEX_RELEASE,
+    // A getter: read when staging, not at load, because release.ts imports reach back here
+    // (release.ts -> boxRelease -> ... -> the hooks -> ../agents.ts -> this file).
+    get release() {
+      return CODEX_RELEASE;
+    },
     files: (release: CodexRelease) => release.linux.files,
     resolve: (env, options: { release: CodexRelease }) => resolveCodexLinuxPackage(env, options),
   },

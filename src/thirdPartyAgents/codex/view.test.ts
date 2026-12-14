@@ -102,7 +102,7 @@ describe("agentcore view config", () => {
   test("says so in a project without a Codex runtime", async () => {
     const { rootPath } = await create("agent-python-minimal");
     await expect(run(["view", "config"], rootPath)).rejects.toThrow(
-      "this project has no Codex runtime",
+      "this project has no Codex or Claude Code runtime",
     );
   });
 });
