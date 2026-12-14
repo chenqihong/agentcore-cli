@@ -21,6 +21,15 @@ export function createdAtTag(now: Date = new Date()): string {
 export const SHARED_AGENT_ASSET_DIR = "templates/thirdparty-shared/agent";
 export const SHARED_CDK_ASSET_DIR = "templates/thirdparty-shared/cdk";
 
+/**
+ * What create copies from an asset folder: everything but Python bytecode. Running a template's
+ * Python (its tests import main.py and sync.py from src/assets/) can leave a __pycache__ there, and
+ * the build would embed it; a new project never gets one.
+ */
+export function isTemplateFile(name: string, isDir: boolean): boolean {
+  return isDir ? name !== "__pycache__" : !name.endsWith(".pyc");
+}
+
 /** One file of an agent's Linux package, by its path in the package layout. */
 export type PackageFile = { path: string; executable: boolean };
 

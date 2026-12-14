@@ -3,7 +3,7 @@ import { AGENT_KINDS } from "../agents";
 import type { AssetSource } from "../../core/project/source";
 import { FsTreeNode } from "../../core/project/templates/fsTree";
 import type { ScaffoldRuntimeInput } from "../../handlers/project/types";
-import { SHARED_CDK_ASSET_DIR } from "./agent";
+import { isTemplateFile, SHARED_CDK_ASSET_DIR } from "./agent";
 import { agentForFramework } from "../agents";
 
 /**
@@ -45,6 +45,7 @@ export async function addThirdPartyCdkFiles(
   const files = await FsTreeNode.fromAssetSource(
     { assetSource },
     { assetDir: SHARED_CDK_ASSET_DIR },
+    { filter: isTemplateFile },
   );
   lib.replaceChildren(files.children);
 }

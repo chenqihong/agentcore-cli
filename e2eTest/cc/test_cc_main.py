@@ -271,3 +271,16 @@ def test_the_cloud_reads_the_workspace_claude_md_even_if_told_otherwise(tmp_path
     # An inherited switch cannot turn the workspace's CLAUDE.md off in the cloud.
     monkeypatch.setenv("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1")
     assert "CLAUDE_CODE_DISABLE_CLAUDE_MDS" not in cc_env(CONFIG, where(tmp_path))
+
+
+def test_no_bytecode_is_written_into_the_template_folder():
+    # create copies src/assets/templates/cc/agent/ into every new project: importing main.py and
+    # sync.py from there must leave no __pycache__ (conftest.py sets sys.dont_write_bytecode).
+    import importlib.util
+    import sys
+
+    import sync
+
+    assert sys.dont_write_bytecode is True
+    for module in (cc_main, sync):
+        assert not os.path.exists(importlib.util.cache_from_source(module.__file__))

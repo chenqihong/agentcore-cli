@@ -7,6 +7,7 @@ import type { Template } from "../../core/project/templates/types";
 import {
   CREATED_AT_TAG_KEY,
   createdAtTag,
+  isTemplateFile,
   SHARED_AGENT_ASSET_DIR,
   type ThirdPartyAgent,
 } from "./agent";
@@ -46,11 +47,12 @@ export function agentRuntimeResolver(
     const tree = await FsTreeNode.fromAssetSource(
       { assetSource: config.assetSource },
       { assetDir: agent.agentAssetDir },
-      { rootDirName: input.name },
+      { rootDirName: input.name, filter: isTemplateFile },
     );
     const shared = await FsTreeNode.fromAssetSource(
       { assetSource: config.assetSource },
       { assetDir: SHARED_AGENT_ASSET_DIR },
+      { filter: isTemplateFile },
     );
     tree.replaceChildren(shared.children);
     const spec = buildRuntimeSpec(input);

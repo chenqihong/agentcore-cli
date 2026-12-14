@@ -300,3 +300,16 @@ class TestEarlierMicroVm:
 
     def test_no_warning_for_a_new_session(self, local):
         assert run_invoke(session="session-0010")[-1]["results"]["warnings"] == []
+
+
+def test_no_bytecode_is_written_into_the_template_folder():
+    # create copies src/assets/templates/codex/agent/ into every new project: importing main.py and
+    # sync.py from there must leave no __pycache__ (conftest.py sets sys.dont_write_bytecode).
+    import importlib.util
+    import sys
+
+    import sync
+
+    assert sys.dont_write_bytecode is True
+    for module in (main, sync):
+        assert not os.path.exists(importlib.util.cache_from_source(module.__file__))

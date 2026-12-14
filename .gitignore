@@ -38,3 +38,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 
 .agentreview
+
+# Python bytecode, from running the template tests in e2eTest/
+__pycache__/
