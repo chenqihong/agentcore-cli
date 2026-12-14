@@ -17,5 +17,5 @@
   "app/agent/agent-config.json": "04431edc9781db80c088771de15bc18a36400fe893045c5260f073e0aebab2c3",
   "app/agent/main.py": "fa50e38e7456e0f41e1a366cd1702561af62baa04229dc1247d588077e1e711b",
   "app/agent/pyproject.toml": "21e17b240e184a8f68963d35af61a84c2a5fb304c50493d9e857f146772c70d4",
-  "app/agent/sync.py": "086f6481fce89e3b8893f0a9393f7216921d324eebfc28ef97efe53d801d1543"
+  "app/agent/sync.py": "e63057c3b331f58e2a7890f7f44e5e5c1cfeaf741e02eb02724e6f22bcdd8f69"
 }

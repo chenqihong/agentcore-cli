@@ -11,7 +11,10 @@ folder, compares the workspace with it, and then
 A file whose size and modification time match the manifest is taken as unchanged without reading
 it; any other file is hashed, so touching a file without changing it writes nothing.
 Only regular files are copied: symlinks and other special files are skipped and counted, since the
-mount cannot hold them. Empty folders do not appear in S3.
+mount cannot hold them. Empty folders do not appear in S3. Python bytecode (__pycache__ folders,
+.pyc files), which the agent leaves when it runs Python, is not a result: it is never copied, and
+any a manifest still lists is deleted from the destination. These are the files create also leaves
+out of a new project (isTemplateFile in src/thirdPartyAgents/common/agent.ts).
 """
 
 from __future__ import annotations
@@ -25,6 +28,14 @@ from pathlib import Path
 
 MANIFEST_VERSION = 1
 GIT_DIR = ".git"
+BYTECODE_DIR = "__pycache__"
+BYTECODE_SUFFIX = ".pyc"
+
+
+def is_bytecode(relative: str) -> bool:
+    """Whether a workspace path (posix, relative) is Python bytecode, in a folder or on its own."""
+    parts = relative.split("/")
+    return BYTECODE_DIR in parts[:-1] or parts[-1].endswith(BYTECODE_SUFFIX)
 
 
 def _sha256(path: Path) -> str:
@@ -75,8 +86,11 @@ def _workspace_files(source: Path, include_git: bool):
     for directory, folders, files in os.walk(source):
         if not include_git and Path(directory) == source and GIT_DIR in folders:
             folders.remove(GIT_DIR)
-        folders.sort()
+        # In place, so os.walk does not go into them.
+        folders[:] = sorted(folder for folder in folders if folder != BYTECODE_DIR)
         for name in sorted(files):
+            if name.endswith(BYTECODE_SUFFIX):
+                continue
             absolute = Path(directory) / name
             yield absolute.relative_to(source).as_posix(), absolute, absolute.lstat()
 
@@ -127,8 +141,9 @@ def sync_tree(source: Path, destination: Path, manifest_path: Path, include_git:
         bytes_written += size
 
     for relative in sorted(set(previous) - set(current)):
-        if (source / relative).exists() and relative not in current:
+        if (source / relative).exists() and relative not in current and not is_bytecode(relative):
             # Still in the workspace but failed to copy this time: keep the destination copy.
+            # Bytecode an older sync wrote is not kept: it is deleted like a file that is gone.
             current[relative] = previous[relative]
             continue
         try:

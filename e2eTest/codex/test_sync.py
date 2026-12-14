@@ -3,6 +3,7 @@
 Run: uv run --with pytest python -m pytest e2eTest/codex
 """
 
+import json
 import os
 import shutil
 
@@ -96,6 +97,51 @@ def test_symlinks_are_skipped(dirs):
     (source / "link").symlink_to(source / "README.md")
     stats = sync.sync_tree(source, destination, manifest)
     assert stats["skipped"] == 1 and "link" not in files(destination)
+
+
+def plant_bytecode(source):
+    """What running Python in the workspace leaves: __pycache__ folders at any depth, a stray .pyc."""
+    for folder in (source / "__pycache__", source / "src" / "__pycache__", source / "pkg" / "sub" / "__pycache__"):
+        folder.mkdir(parents=True)
+        (folder / "mod.cpython-313.pyc").write_bytes(b"\x00bytecode")
+    # Python writes bytecode to a temporary <name>.pyc.<number> and renames it; a killed process
+    # leaves that file. It is in __pycache__ but does not end in .pyc.
+    (source / "src" / "__pycache__" / "mod.cpython-313.pyc.4349871824").write_bytes(b"\x00partial")
+    (source / "stray.pyc").write_bytes(b"\x00bytecode")
+    # Not bytecode, though the names come close.
+    (source / "pkg" / "sub" / "notes.pyc.txt").write_text("notes\n")
+    (source / "pyc_helper.py").write_text("x = 1\n")
+
+
+def test_python_bytecode_is_not_synced(dirs):
+    # Codex and cc both run the tests they write, which leaves bytecode in the workspace.
+    source, destination, manifest = dirs
+    plant_bytecode(source)
+    stats = sync.sync_tree(source, destination, manifest)
+    assert files(destination) == [
+        ".git/objects/ab",
+        "README.md",
+        "pkg/sub/notes.pyc.txt",
+        "pyc_helper.py",
+        "src/a.py",
+    ]
+    assert stats["written"] == 5 and stats["skipped"] == 0 and stats["errors"] == []
+    assert not any(sync.is_bytecode(path) for path in json.loads(manifest.read_text())["files"])
+
+
+def test_bytecode_an_older_sync_wrote_is_deleted(dirs, monkeypatch):
+    # agentcore dev keeps its manifest and results across CLI upgrades: an older sync copied bytecode.
+    source, destination, manifest = dirs
+    plant_bytecode(source)
+    monkeypatch.setattr(sync, "BYTECODE_DIR", "not-a-folder-name")
+    monkeypatch.setattr(sync, "BYTECODE_SUFFIX", ".not-a-suffix")
+    sync.sync_tree(source, destination, manifest)
+    assert "stray.pyc" in files(destination) and "src/__pycache__/mod.cpython-313.pyc" in files(destination)
+    monkeypatch.undo()
+    stats = sync.sync_tree(source, destination, manifest)
+    assert not any(sync.is_bytecode(path) for path in files(destination))
+    assert "pkg/sub/notes.pyc.txt" in files(destination)
+    assert stats["deleted"] == 5 and stats["errors"] == []
 
 
 def test_a_failed_copy_is_reported_and_retried_next_time(dirs, monkeypatch):
